@@ -68,6 +68,9 @@ publish() {
   fi
 }
 
-echo "$LIST" | while read -r prefix branch; do
-  [ -n "$prefix" ] && publish "$prefix" "$branch"
-done
+# `[ -z ] && continue` plutôt que `[ -n ] && publish` : sur la dernière ligne vide
+# de la liste, `[ -n "" ]` renverrait 1 comme statut de la boucle → échec du script.
+while read -r prefix branch; do
+  [ -z "$prefix" ] && continue
+  publish "$prefix" "$branch"
+done <<< "$LIST"
