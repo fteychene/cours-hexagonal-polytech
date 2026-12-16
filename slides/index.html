@@ -1,0 +1,1950 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <title>Architecture hexagonale</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5/dist/reveal.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5/plugin/highlight/monokai.css" />
+  <link rel="stylesheet" href="teychene-theme.css" />
+</head>
+<body>
+  <!-- Shared SVG arrow markers for every .diagram slide -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <marker id="dg-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16181a"/></marker>
+      <marker id="dg-head-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c2410c"/></marker>
+      <marker id="dg-head-good" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0f8a7a"/></marker>
+    </defs>
+  </svg>
+
+  <div class="reveal">
+    <div class="slides">
+
+<!-- ================================================================
+     OUVERTURE
+     ================================================================ -->
+
+      <section class="title-slide" data-background-image="assets/atmosphere/marble-blue.jpg">
+        <div class="title-row">
+          <h1>Architecture hexagonale</h1>
+          <img src="assets/profile.jpg" style="height: 70px; width: 70px;" />
+        </div>
+        <div class="rule"></div>
+        <p>Et si le métier était au centre&nbsp;?</p>
+         <div class="kicker">Cours ingénieur — 5e année</div>
+        <div class="brand">
+          <span style="margin-right: 5px;">NullPointeur</span>
+          <span>@fteychene</span>
+        </div>
+        <aside class="notes" data-markdown>
+        </aside>
+      </section>
+
+      <section class="content ask">
+        <h3>Levez la main</h3>
+        <ul>
+          <li>… si vous avez déjà écrit un <code>UserController</code>, un <code>UserService</code> et un <code>UserRepository</code></li>
+          <li class="fragment">… et gardez-la levée si votre <code>UserService</code> fait autre chose qu'appeler le repository</li>
+        </ul>
+        <aside class="notes">Laisser les mains se lever, commenter ce qu'on voit. « Vous inquiétez pas, on va pas jeter tout ce que vous avez appris. On va juste se demander quand ça marche. » Transition : et justement, c'est LA question de ces 3h.</aside>
+      </section>
+
+      <section class="punchline accent-violet">
+        <h2>Controller / Service / Repository, découpé par entités techniques&nbsp;: pertinent pour tous les projets&nbsp;?</h2>
+        <aside class="notes">Laisser la question en l'air, prendre 2-3 avis. Ne pas répondre maintenant. Transition : pour y répondre, on va commencer par regarder ce découpage de près — on va l'ouvrir.</aside>
+      </section>
+
+      <section class="content">
+        <h3>Le programme</h3>
+        <table>
+          <tr><th>Bloc 1</th><td>L'hexagonale pure&nbsp;: problème, intention, vocabulaire, mécanisme, bénéfices</td></tr>
+          <tr><th>Pause</th><td>☕</td></tr>
+          <tr><th>Bloc 2</th><td>La famille&nbsp;: DDD, Clean Architecture, Functional Core / Imperative Shell</td></tr>
+          <tr><th>Bonus</th><td>Pour aller plus loin&nbsp;: CQRS, Event Sourcing</td></tr>
+        </table>
+        <p class="fragment">Fil rouge&nbsp;: une <strong>billetterie de concert</strong>, en JavaScript et en Rust.</p>
+        <aside class="notes">Annoncer 4 exercices sur machine dans les deux blocs. Transition : présentons le fil rouge, parce qu'il va nous suivre tout du long.</aside>
+      </section>
+
+      <section class="content">
+        <h3>Fil rouge&nbsp;: la billetterie (simplifiée)</h3>
+        <ul>
+          <li>Une réservation bloque des places <strong>10 minutes</strong>, puis expire si elle n'est pas payée</li>
+          <li><strong>6 billets max</strong> par commande</li>
+          <li><strong>Pas de survente</strong>&nbsp;: capacité respectée par catégorie (fosse, gradin)</li>
+          <li><strong>Prix dynamique</strong>&nbsp;: majoration au-delà de 80&nbsp;% de remplissage</li>
+        </ul>
+        <p class="fragment">Rien de fou. Mais c'est déjà du <em>vrai</em> métier.</p>
+        <aside class="notes">Insister : ce sont des règles, pas des colonnes. Transition : voyons comment on l'écrirait « comme d'habitude ».</aside>
+      </section>
+
+<!-- ================================================================
+     BLOC 1 — ACTE 1 : AUTOPSIE
+     ================================================================ -->
+
+      <section class="section-slide" data-background-image="assets/atmosphere/marble-teal-magenta.jpg">
+        <h2>Bloc 1 — L'hexagone</h2>
+        <aside class="notes">Transition : premier acte, une autopsie. Le patient : notre bonne vieille architecture en couches.</aside>
+      </section>
+
+      <section class="section-slide" data-background-image="assets/atmosphere/marble-teal-magenta.jpg">
+        <h2>Acte 1<br />Autopsie du Controller / Service / Repository</h2>
+        <aside class="notes">Transition : le schéma que vous avez tous dessiné au moins une fois.</aside>
+      </section>
+
+      <section class="diagram">
+        <h3>Le schéma qu'on connaît tous</h3>
+        <svg viewBox="0 0 1800 800">
+          <rect class="dg-box" x="600" y="20" width="600" height="120" rx="12"/>
+          <text x="900" y="92" text-anchor="middle">Controller (HTTP)</text>
+          <rect class="dg-box" x="600" y="230" width="600" height="120" rx="12"/>
+          <text x="900" y="302" text-anchor="middle">Service (métier ?)</text>
+          <rect class="dg-box" x="600" y="440" width="600" height="120" rx="12"/>
+          <text x="900" y="512" text-anchor="middle">Repository (SQL)</text>
+          <rect class="dg-dark" x="700" y="650" width="400" height="120" rx="60"/>
+          <text class="dg-light" x="900" y="722" text-anchor="middle">Base de données</text>
+          <path class="dg-arrow" d="M900,140 L900,224"/>
+          <path class="dg-arrow" d="M900,350 L900,434"/>
+          <path class="dg-arrow" d="M900,560 L900,644"/>
+          <rect class="dg-bad" x="1300" y="230" width="380" height="330" rx="12"/>
+          <text x="1490" y="300" text-anchor="middle">Entités ORM</text>
+          <text class="dg-small" x="1490" y="350" text-anchor="middle">utilisées par</text>
+          <text class="dg-small" x="1490" y="385" text-anchor="middle">toutes les couches</text>
+          <path class="dg-dash" d="M1300,290 L1200,290"/>
+          <path class="dg-dash" d="M1300,500 L1200,500"/>
+          <path class="dg-dash" d="M1300,250 Q1250,80 1200,80"/>
+        </svg>
+        <aside class="notes">Les flèches = « dépend de ». Tout descend vers la base. Et les entités ORM traversent tout. Transition : regardons ce que ça donne concrètement dans l'arborescence.</aside>
+      </section>
+
+      <section class="evidence">
+        <h3>Ce que crie votre arborescence</h3>
+        <pre><code class="language-plaintext" data-trim>
+01-couches/src/
+├── controllers/
+│   └── reservation.controller.js
+├── services/
+│   └── reservation.service.js
+├── models/            ← entités « façon ORM »
+│   ├── concert.model.js
+│   └── reservation.model.js
+├── http/
+│   └── errors.js
+├── db.js
+├── app.js
+└── server.js
+        </code></pre>
+        <p class="caption"><code>exercises/js/01-couches</code> — en Rust&nbsp;: <code>controllers/</code>, <code>services/</code>, <code>repositories/</code>, <code>entities.rs</code></p>
+        <aside class="notes">Question à la salle : sans lire les noms de fichiers, de quoi parle cette appli ? Réponse : d'Express et d'une base. C'est le code de l'exercice 1. Transition : ouvrons le controller.</aside>
+      </section>
+
+      <section class="evidence">
+        <h3>Le controller</h3>
+        <pre><code class="language-javascript" data-trim>
+// controllers/reservation.controller.js
+import { Router } from 'express'
+import * as reservationService from '../services/reservation.service.js'
+
+export const router = Router()
+
+router.post('/concerts/:id/reservations', (req, res) =&gt; {
+  const reservation = reservationService.reserve(
+    req.params.id, req.body.category, req.body.quantity, req.get('x-buyer-id') ?? 'anonymous')
+  res.status(201).json(reservation)
+})
+
+router.post('/reservations/:id/payment', (req, res) =&gt; {
+  res.json(reservationService.pay(req.params.id))
+})
+        </code></pre>
+        <p class="caption"><code>exercises/js/01-couches</code> — Express</p>
+        <aside class="notes">Rien de choquant ici, il traduit HTTP → appel de fonction. Transition : le problème est un étage plus bas.</aside>
+      </section>
+
+      <section class="evidence">
+        <h3>Le service</h3>
+        <pre><code class="language-javascript" data-trim data-line-numbers="|4,7,12|9,11|16">
+// services/reservation.service.js
+import { Concert } from '../models/concert.model.js'
+import { Reservation } from '../models/reservation.model.js'
+import { HttpError } from '../http/errors.js'
+
+export function reserve(concertId, category, quantity, buyerId) {
+  if (quantity &gt; 6) throw new HttpError(400, 'Max 6 billets')
+
+  const concert = Concert.findById(concertId)
+  // …
+  const taken = concert.takenSeats(category)
+  if (taken + quantity &gt; capacity) throw new HttpError(409, 'Complet')
+  // … prix dynamique …
+  return Reservation.create({
+    concertId, category, quantity, buyerId, status: 'PENDING', unitPriceCents,
+    expiresAt: Date.now() + 10 * 60 * 1000,
+  })
+}
+        </code></pre>
+        <p class="caption"><code>exercises/js/01-couches</code> (extrait)</p>
+        <aside class="notes">Dérouler les highlights : la règle métier… qui lève une erreur HTTP. Le modèle « ORM » appelé directement — et takenSeats contient lui-même une requête SQL. L'horloge système en dur. Transition : à vous de chercher.</aside>
+      </section>
+
+      <section class="content ask">
+        <h3>Qu'est-ce que ce service connaît&nbsp;?</h3>
+        <ul>
+          <li class="fragment">HTTP — <code>HttpError(400)</code>, <code>HttpError(409)</code></li>
+          <li class="fragment">La persistance — <code>Concert.findById</code>, <code>takenSeats</code> (du SQL&nbsp;!), <code>Reservation.create</code></li>
+          <li class="fragment">Le schéma de base — <code>status: 'PENDING'</code>, <code>capacity[category]</code></li>
+          <li class="fragment">L'horloge du système — <code>Date.now()</code></li>
+          <li class="fragment"><strong>Et accessoirement</strong>, deux règles métier</li>
+        </ul>
+        <aside class="notes">Faire chercher la salle avant de révéler. Transition : et les fameuses entités, elles ressemblent à quoi ?</aside>
+      </section>
+
+      <section class="evidence">
+        <h3>L'entité&nbsp;: un miroir de la table</h3>
+        <pre><code class="language-javascript" data-trim>
+// models/reservation.model.js
+export class Reservation {
+  constructor(row) {
+    this.id = row.id
+    this.concertId = row.concert_id
+    // … une propriété par colonne …
+    this.status = row.status
+    this.expiresAt = row.expires_at
+    this.paidAt = row.paid_at
+  }
+
+  static findById(id) {
+    const row = db.prepare('SELECT * FROM reservations WHERE id = ?').get(id)
+    return row ? new Reservation(row) : null
+  }
+  // static create(…), save()
+}
+        </code></pre>
+        <p class="caption"><code>exercises/js/01-couches</code> — un mini «&nbsp;ORM&nbsp;» maison sur <code>node:sqlite</code></p>
+        <aside class="notes">Des données, zéro comportement. Le comportement est parti dans le service. Fowler a un nom pour ça. Transition : le modèle anémique.</aside>
+      </section>
+
+      <section class="content">
+        <h3>Le modèle anémique</h3>
+        <p class="lead">Des objets qui ont l'air d'objets métier… mais sans aucun comportement.</p>
+        <ul>
+          <li>Toute la logique vit dans des « services » à côté</li>
+          <li>Fowler le décrit comme un <strong>anti-pattern</strong>&nbsp;: on paie le coût d'un modèle objet sans en avoir les bénéfices</li>
+        </ul>
+        <p class="caption">Martin Fowler — <em>AnemicDomainModel</em>, 2003 — martinfowler.com/bliki/AnemicDomainModel.html</p>
+        <aside class="notes">Ne pas s'attarder, on y revient dans le bloc 2 avec le DDD. Transition : mais le problème n'est pas nouveau. Il a plus de 50 ans.</aside>
+      </section>
+
+      <section class="content">
+        <h3>1972&nbsp;: Parnas</h3>
+        <p><em>On the Criteria To Be Used in Decomposing Systems into Modules</em></p>
+        <ul>
+          <li>Même système, deux découpages&nbsp;:
+            <ul>
+              <li><strong>Conventionnel</strong>&nbsp;: un module par <em>étape</em> du traitement</li>
+              <li><strong>Proposé</strong>&nbsp;: un module par <em>décision de conception</em> susceptible de changer — et on la cache</li>
+            </ul>
+          </li>
+          <li class="fragment">Le second résiste bien mieux au changement</li>
+        </ul>
+        <p class="caption">D. L. Parnas — Communications of the ACM 15(12), 1972 — doi:10.1145/361598.361623</p>
+        <aside class="notes">C'est l'article fondateur de l'« information hiding ». Transition : appliquons ça à notre billetterie.</aside>
+      </section>
+
+      <section class="diagram">
+        <h3>Parnas, appliqué à la billetterie</h3>
+        <svg viewBox="0 0 1800 760">
+          <text class="dg-big" x="420" y="60" text-anchor="middle">Par étape technique</text>
+          <rect class="dg-box" x="170" y="110" width="500" height="110" rx="12"/><text x="420" y="178" text-anchor="middle">Recevoir HTTP</text>
+          <rect class="dg-box" x="170" y="290" width="500" height="110" rx="12"/><text x="420" y="358" text-anchor="middle">Traiter</text>
+          <rect class="dg-box" x="170" y="470" width="500" height="110" rx="12"/><text x="420" y="538" text-anchor="middle">Écrire en SQL</text>
+          <path class="dg-arrow" d="M420,220 L420,284"/><path class="dg-arrow" d="M420,400 L420,464"/>
+          <text class="dg-small dg-bad-t" x="420" y="650" text-anchor="middle">Changer de base = toucher</text>
+          <text class="dg-small dg-bad-t" x="420" y="685" text-anchor="middle">« Traiter » et « Écrire »</text>
+
+          <text class="dg-big" x="1330" y="60" text-anchor="middle">Par décision qui change</text>
+          <rect class="dg-core" x="1080" y="110" width="500" height="110" rx="12"/><text class="dg-light" x="1330" y="178" text-anchor="middle">Règles de réservation</text>
+          <rect class="dg-adapt" x="1080" y="290" width="500" height="110" rx="12"/><text x="1330" y="358" text-anchor="middle">Choix du transport</text>
+          <rect class="dg-adapt" x="1080" y="470" width="500" height="110" rx="12"/><text x="1330" y="538" text-anchor="middle">Choix du stockage</text>
+          <text class="dg-small" x="1330" y="650" text-anchor="middle" fill="#0f8a7a">Changer de base = toucher</text>
+          <text class="dg-small" x="1330" y="685" text-anchor="middle" fill="#0f8a7a">« Choix du stockage » seulement</text>
+          <path class="dg-dash" d="M900,90 L900,700"/>
+        </svg>
+        <aside class="notes">À gauche : notre controller/service/repository. À droite : ce que Parnas recommandait. Transition : Uncle Bob a une formule pour ça, sur ce que doit raconter une arborescence.</aside>
+      </section>
+
+      <section class="content">
+        <h3>Screaming Architecture</h3>
+        <p class="lead">L'architecture d'une appli devrait <em>crier</em> son domaine, pas son framework.</p>
+        <div class="two-col">
+          <div>
+            <div class="col-label">Crie « Express + ORM »</div>
+            <pre><code class="language-plaintext" data-trim>
+controllers/
+services/
+repositories/
+models/
+            </code></pre>
+          </div>
+          <div class="fragment">
+            <div class="col-label">Crie « billetterie »</div>
+            <pre><code class="language-plaintext" data-trim>
+reservation/
+paiement/
+tarification/
+salle/
+            </code></pre>
+          </div>
+        </div>
+        <p class="caption">Robert C. Martin — <em>Screaming Architecture</em>, 2011 — blog.cleancoder.com</p>
+        <aside class="notes">Son exemple à lui, c'est une bibliothèque : le plan d'une bibliothèque crie « bibliothèque ». Transition : et l'inventeur de l'hexagone, il en pense quoi, des couches ?</aside>
+      </section>
+
+      <section class="quote">
+        <span class="glyph">&ldquo;</span>
+        <p class="quote-text">First and worst, people tend not to take the “lines” in the layered drawing seriously.</p>
+        <p class="attribution">Alistair Cockburn — <em>Hexagonal Architecture</em>, 2005</p>
+        <aside class="notes">Les lignes du schéma en couches : personne ne les respecte. La logique métier fuit dans le controller, le SQL fuit dans le service… Transition : un détour par 1986, pour nommer ce qui fuit.</aside>
+      </section>
+
+      <section class="quote">
+        <span class="glyph">&ldquo;</span>
+        <p class="quote-text">Following Aristotle, I divide them into essence — the difficulties inherent in the nature of the software — and accidents — those difficulties that today attend its production but that are not inherent.</p>
+        <p class="attribution">Frederick P. Brooks, Jr. — <em>No Silver Bullet: Essence and Accident in Software Engineering</em>, 1986</p>
+        <aside class="notes">« Them » = les difficultés du logiciel. L'essence : ce qui est dur parce que le problème est dur. Les accidents : ce qui est dur à cause de la façon dont on le construit aujourd'hui. Transition : Arnaud Lemaire a raffiné ce découpage en trois, et c'est cette version qui nous intéresse.</aside>
+      </section>
+
+      <section class="diagram">
+        <h3>Trois complexités</h3>
+        <svg viewBox="0 0 1800 700">
+          <rect class="dg-bad"   x="100" y="40"  width="560" height="170" rx="14"/><text x="380" y="138" text-anchor="middle" class="dg-bad-t">Accidentelle</text>
+          <rect class="dg-adapt" x="100" y="250" width="560" height="170" rx="14"/><text x="380" y="348" text-anchor="middle">Obligatoire</text>
+          <rect class="dg-core"  x="100" y="460" width="560" height="170" rx="14"/><text class="dg-light" x="380" y="558" text-anchor="middle">Essentielle</text>
+
+          <text x="740" y="115">Ni le métier ni la technique ne l'exigent.</text>
+          <text class="dg-small" x="740" y="160">C'est la « dette technique » : couplage, fuites, contournements.</text>
+          <text x="740" y="325">La technique dont on ne peut pas se passer.</text>
+          <text class="dg-small" x="740" y="370">HTTP, base de données, formats d'échange, réseau…</text>
+          <text x="740" y="535">Le métier lui-même.</text>
+          <text class="dg-small" x="740" y="580">Les règles qu'on aurait même sans ordinateur.</text>
+        </svg>
+        <p class="caption">Arnaud Lemaire — <em>Dette technique et entropie du logiciel</em>, 2018 — d'après Brooks</p>
+        <aside class="notes">Brooks met HTTP et la base dans les « accidents ». Lemaire les sort à part : ils ne sont pas dans le problème, mais on ne peut pas s'en passer. Seule la dernière est à combattre. Transition : rangeons notre billetterie dans ces trois cases.</aside>
+      </section>
+
+      <section class="content">
+        <h3>La billetterie, rangée</h3>
+        <table>
+          <tr><th>Essentielle</th><td>6 billets max · pas de survente · option de 10&nbsp;min · +20&nbsp;% au-delà de 80&nbsp;% de remplissage</td></tr>
+          <tr><th>Obligatoire</th><td>Express / axum · SQLite · JSON</td></tr>
+          <tr><th>Accidentelle</th><td>L'entité miroir de la table · la règle des 6 billets dans un service qui parle à l'ORM · une base à démarrer pour tester une règle métier</td></tr>
+        </table>
+        <aside class="notes">Les deux premières lignes, on les aura dans n'importe quelle architecture. La troisième, c'est le découpage qui l'a fabriquée. Transition : Lemaire en tire une règle très simple.</aside>
+      </section>
+
+      <section class="quote">
+        <span class="glyph">&ldquo;</span>
+        <p class="quote-text">Une bonne conception cherche à minimiser la complexité accidentelle.</p>
+        <p class="attribution">Arnaud Lemaire — <em>Dette technique et entropie du logiciel</em>, 2018</p>
+        <aside class="notes">Minimiser, pas supprimer. Et pas en touchant à l'essentielle ni à l'obligatoire. Transition : vérifions-le vous-mêmes, et gardez ces trois cases en tête pendant l'exercice.</aside>
+      </section>
+
+      <section class="exercise">
+        <div class="tag">Exercice 1 — ~10 min</div>
+        <h3>Ça fait mal où&nbsp;?</h3>
+        <pre class="clone"><code class="language-bash" data-trim>
+git clone -b ex01-js --single-branch https://github.com/fteychene/cours-hexagonal-polytech.git
+git clone -b ex01-rust --single-branch https://github.com/fteychene/cours-hexagonal-polytech.git
+</code></pre>
+        <p>Sur la version en couches de la billetterie&nbsp;:</p>
+        <ol>
+          <li>Écrivez un test de la règle «&nbsp;pas plus de 6 billets&nbsp;» <strong>sans démarrer de base de données</strong></li>
+          <li>Listez tout ce qu'il faudrait toucher pour passer du stockage SQLite à une <strong>API de billetterie externe</strong></li>
+        </ol>
+        <aside class="notes">Code de départ : branches ex01-js / ex01-rust. Corrigés : branches *-solution, publiées à la demande (Actions → Publier les exercices → solutions). Passer dans les rangs. Transition : on met en commun.</aside>
+      </section>
+
+      <section class="content ask">
+        <h3>Débrief</h3>
+        <ul>
+          <li>Qui a réussi le test sans base&nbsp;? Comment&nbsp;? (mock de l'ORM&nbsp;? base en mémoire&nbsp;?)</li>
+          <li>Combien de fichiers dans votre liste pour changer de stockage&nbsp;?</li>
+          <li>Dans ces fichiers, combien contiennent une règle métier&nbsp;?</li>
+          <li>Classez chaque fichier de votre liste&nbsp;: complexité essentielle, obligatoire ou accidentelle&nbsp;?</li>
+        </ul>
+        <aside class="notes">Attendu : on mocke l'ORM (fragile), et changer de stockage touche le service, donc le métier. Transition : donc, le diagnostic.</aside>
+      </section>
+
+      <section class="punchline accent-coral">
+        <h2>Votre métier connaît votre base de données.</h2>
+        <aside class="notes">Laisser poser. Transition : en 2005, quelqu'un a proposé de retourner le problème. Et il l'a fait avec une phrase très, très sèche.</aside>
+      </section>
+
+<!-- ================================================================
+     ACTE 2 : L'INTENTION DE COCKBURN
+     ================================================================ -->
+
+      <section class="section-slide" data-background-image="assets/atmosphere/marble-teal-magenta.jpg">
+        <h2>Acte 2<br />L'intention de Cockburn</h2>
+        <aside class="notes">Transition : la définition. Lue comme il se doit — sèchement.</aside>
+      </section>
+
+      <section class="quote">
+        <span class="glyph">&ldquo;</span>
+        <p class="quote-text">Allow an application to equally be driven by users, programs, automated test or batch scripts, and to be developed and tested in isolation from its eventual run-time devices and databases.</p>
+        <p class="attribution">Alistair Cockburn — <em>Hexagonal Architecture</em> (HaT Technical Report 2005.02), 2005-09-04</p>
+        <aside class="notes">Lire d'un ton sec, sans intonation — la « marque de fabrique ». Transition : décortiquons cette phrase, parce que tout est dedans.</aside>
+      </section>
+
+      <section class="content">
+        <h3>Décortiquons</h3>
+        <ul>
+          <li class="fragment"><strong>« equally driven »</strong>&nbsp;: un humain, un autre programme, un test, un batch — <em>au même titre</em>. Aucun n'est privilégié.</li>
+          <li class="fragment"><strong>« in isolation »</strong>&nbsp;: on développe et on teste l'appli <em>sans</em> ses périphériques réels</li>
+          <li class="fragment"><strong>« eventual »</strong>&nbsp;: la base de données est un détail qu'on choisira… plus tard</li>
+        </ul>
+        <aside class="notes">« Eventual » est un faux-ami : ici c'est « finale / à terme », pas « éventuelle ». Transition : si tous les acteurs sont à égalité, alors le schéma vertical ne tient plus.</aside>
+      </section>
+
+      <section class="diagram">
+        <h3>Une dimension → deux régions</h3>
+        <svg viewBox="0 0 1800 760">
+          <rect class="dg-box" x="140" y="60" width="440" height="100" rx="12"/><text x="360" y="122" text-anchor="middle">UI</text>
+          <rect class="dg-box" x="140" y="200" width="440" height="100" rx="12"/><text x="360" y="262" text-anchor="middle">Métier</text>
+          <rect class="dg-box" x="140" y="340" width="440" height="100" rx="12"/><text x="360" y="402" text-anchor="middle">Données</text>
+          <text x="360" y="530" text-anchor="middle">Haut / bas</text>
+          <text class="dg-small" x="360" y="575" text-anchor="middle">un seul axe, une seule pile</text>
+
+          <path class="dg-arrow" d="M680,300 L820,300"/>
+
+          <polygon class="dg-hex" points="1500,330 1395,512 1185,512 1080,330 1185,148 1395,148"/>
+          <text class="dg-big" x="1290" y="342" text-anchor="middle">Dedans</text>
+          <text x="1290" y="60" text-anchor="middle">Dehors</text>
+          <text x="960" y="620" text-anchor="middle">Dehors</text>
+          <text x="1640" y="620" text-anchor="middle">Dehors</text>
+          <text class="dg-small" x="1290" y="690" text-anchor="middle">Dedans / dehors&nbsp;: une frontière, pas une pile</text>
+        </svg>
+        <aside class="notes">Transition : Cockburn le dit explicitement.</aside>
+      </section>
+
+      <section class="quote">
+        <span class="glyph">&ldquo;</span>
+        <p class="quote-text">The asymmetry to exploit is not that between <em>left</em> and <em>right</em> sides of the application but between <em>inside</em> and <em>outside</em> of the application.</p>
+        <p class="attribution">Alistair Cockburn — <em>Hexagonal Architecture</em>, 2005</p>
+        <aside class="notes">Gauche/droite, haut/bas : même combat. Transition : et la règle qui va avec.</aside>
+      </section>
+
+      <section class="quote">
+        <span class="glyph">&ldquo;</span>
+        <p class="quote-text">The rule to obey is that code pertaining to the <em>inside</em> part should not leak into the <em>outside</em> part.</p>
+        <p class="attribution">Alistair Cockburn — <em>Hexagonal Architecture</em>, 2005</p>
+        <aside class="notes">Une seule règle. Tout le reste du cours, c'est comment la respecter. Transition : et du coup… pourquoi un hexagone ? Pourquoi six ?</aside>
+      </section>
+
+      <section class="quote">
+        <span class="glyph">&ldquo;</span>
+        <p class="quote-text">The hexagon is not a hexagon because the number six is important, but rather to allow the people doing the drawing to have room to insert ports and adapters as they need.</p>
+        <p class="attribution">Alistair Cockburn — <em>Hexagonal Architecture</em>, 2005</p>
+        <aside class="notes">Le six ne veut rien dire. C'est de la place pour dessiner. Transition : un mot d'histoire sur le nom.</aside>
+      </section>
+
+      <section class="content">
+        <h3>Un peu d'histoire</h3>
+        <table>
+          <tr><th>2005</th><td>Article d'Alistair Cockburn — le pattern est renommé <strong>Ports &amp; Adapters</strong></td></tr>
+          <tr><th>2024</th><td><em>Hexagonal Architecture Explained</em>, Cockburn &amp; Garrido de Paz — formalisation, exemples, FAQ</td></tr>
+          <tr><th>2025</th><td>Édition mise à jour du livre</td></tr>
+        </table>
+        <p class="fragment">« Hexagonal » et « Ports &amp; Adapters »&nbsp;: <strong>la même chose</strong>.</p>
+        <p class="caption">alistair.cockburn.us/hexagonal-architecture — ISBN 9781737519782</p>
+        <aside class="notes">Juan Manuel Garrido de Paz est décédé en avril 2024, avant la fin du livre ; Cockburn l'a terminé. Transition : petite question avant d'aller plus loin.</aside>
+      </section>
+
+      <section class="content ask">
+        <h3>Question</h3>
+        <p class="lead">S'il n'y a plus de haut ni de bas… elle est où, la base de données&nbsp;?</p>
+        <aside class="notes">Réponse attendue : dehors. Au même niveau que l'utilisateur. C'est le basculement mental du cours. Transition : d'où la formule.</aside>
+      </section>
+
+      <section class="punchline accent-teal">
+        <h2>Il n'y a pas de haut et de bas, il y a un dedans et un dehors.</h2>
+        <aside class="notes">Transition : maintenant qu'on a la frontière, il faut des mots pour ce qui la traverse.</aside>
+      </section>
+
+<!-- ================================================================
+     ACTE 3 : LE VOCABULAIRE
+     ================================================================ -->
+
+      <section class="section-slide" data-background-image="assets/atmosphere/marble-teal-magenta.jpg">
+        <h2>Acte 3<br />Ports &amp; Adapters</h2>
+        <aside class="notes">Transition : la vue d'ensemble d'abord.</aside>
+      </section>
+
+      <section class="diagram">
+        <h3>Vue d'ensemble</h3>
+        <svg viewBox="0 0 1800 800">
+          <polygon class="dg-hex" points="1230,400 1065,686 735,686 570,400 735,114 1065,114"/>
+          <rect class="dg-core" x="740" y="320" width="320" height="160" rx="16"/>
+          <text class="dg-light" x="900" y="390" text-anchor="middle">Application</text>
+          <text class="dg-light dg-small" x="900" y="430" text-anchor="middle">(le métier)</text>
+          <rect class="dg-port" x="545" y="250" width="90" height="70" rx="8"/><text class="dg-small" x="590" y="295" text-anchor="middle">P</text>
+          <rect class="dg-port" x="545" y="480" width="90" height="70" rx="8"/><text class="dg-small" x="590" y="525" text-anchor="middle">P</text>
+          <rect class="dg-port" x="1165" y="250" width="90" height="70" rx="8"/><text class="dg-small" x="1210" y="295" text-anchor="middle">P</text>
+          <rect class="dg-port" x="1165" y="480" width="90" height="70" rx="8"/><text class="dg-small" x="1210" y="525" text-anchor="middle">P</text>
+          <rect class="dg-adapt" x="230" y="240" width="230" height="90" rx="10"/><text class="dg-small" x="345" y="295" text-anchor="middle">Adapter</text>
+          <rect class="dg-adapt" x="230" y="470" width="230" height="90" rx="10"/><text class="dg-small" x="345" y="525" text-anchor="middle">Adapter</text>
+          <rect class="dg-adapt" x="1340" y="240" width="230" height="90" rx="10"/><text class="dg-small" x="1455" y="295" text-anchor="middle">Adapter</text>
+          <rect class="dg-adapt" x="1340" y="470" width="230" height="90" rx="10"/><text class="dg-small" x="1455" y="525" text-anchor="middle">Adapter</text>
+          <path class="dg-arrow" d="M460,285 L539,285"/><path class="dg-arrow" d="M460,515 L539,515"/>
+          <path class="dg-arrow" d="M1340,285 L1261,285"/><path class="dg-arrow" d="M1340,515 L1261,515"/>
+          <text x="345" y="200" text-anchor="middle">Driving</text>
+          <text class="dg-small" x="345" y="640" text-anchor="middle">« ce qui pilote l'appli »</text>
+          <text x="1455" y="200" text-anchor="middle">Driven</text>
+          <text class="dg-small" x="1455" y="640" text-anchor="middle">« ce que l'appli pilote »</text>
+        </svg>
+        <aside class="notes">Remarquer le sens des flèches : à droite aussi, les adapters dépendent des ports. On y reviendra à l'acte 4. Transition : un par un.</aside>
+      </section>
+
+      <section class="content">
+        <h3>Port <em>driving</em> (primaire)</h3>
+        <p class="lead">Ce que le monde peut <strong>demander</strong> à l'application.</p>
+        <ul>
+          <li>Défini par l'application, dans ses termes à elle</li>
+          <li>Billetterie&nbsp;: <code>réserver</code>, <code>payer</code>, <code>annuler</code>, <code>consulter les places</code></li>
+          <li>Souvent appelé <em>use case</em></li>
+        </ul>
+        <aside class="notes">Transition : et dans l'autre sens.</aside>
+      </section>
+
+      <section class="content">
+        <h3>Port <em>driven</em> (secondaire)</h3>
+        <p class="lead">Ce dont l'application a <strong>besoin</strong> du monde.</p>
+        <ul>
+          <li>Défini lui aussi par l'application — c'est elle qui dit ce dont elle a besoin</li>
+          <li>Billetterie&nbsp;: <code>stocker les réservations</code>, <code>encaisser</code>, <code>notifier</code>… et <code>quelle heure est-il&nbsp;?</code></li>
+        </ul>
+        <p class="fragment">Oui, l'horloge est un port. On verra pourquoi à l'acte 5.</p>
+        <aside class="notes">Transition : et ce qui branche une techno sur un port.</aside>
+      </section>
+
+      <section class="content">
+        <h3>Adapter</h3>
+        <p class="lead">Traduit une technologie vers un port (ou l'inverse).</p>
+        <ul>
+          <li>Driving&nbsp;: <code>HTTP → réserver</code>, <code>CLI → annuler</code>, <code>test → réserver</code></li>
+          <li>Driven&nbsp;: <code>stocker → SQLite</code>, <code>encaisser → API de paiement</code>, <code>notifier → SMTP</code></li>
+          <li>Plusieurs adapters possibles pour un même port</li>
+        </ul>
+        <p class="caption">Cockburn &amp; Garrido de Paz — <em>Hexagonal Architecture Explained</em>, 2024</p>
+        <aside class="notes">Transition : appliquons à la billetterie.</aside>
+      </section>
+
+      <section class="diagram">
+        <h3>L'hexagone de la billetterie</h3>
+        <svg viewBox="0 0 1800 820">
+          <polygon class="dg-hex" points="1230,410 1065,696 735,696 570,410 735,124 1065,124"/>
+          <rect class="dg-core" x="785" y="340" width="230" height="140" rx="16"/>
+          <text class="dg-light" x="900" y="420" text-anchor="middle">Billetterie</text>
+
+          <rect class="dg-port" x="590" y="190" width="200" height="60" rx="8"/><text class="dg-small" x="690" y="230" text-anchor="middle">réserver</text>
+          <rect class="dg-port" x="565" y="380" width="200" height="60" rx="8"/><text class="dg-small" x="665" y="420" text-anchor="middle">payer</text>
+          <rect class="dg-port" x="590" y="570" width="200" height="60" rx="8"/><text class="dg-small" x="690" y="610" text-anchor="middle">administrer</text>
+
+          <rect class="dg-adapt" x="140" y="190" width="300" height="60" rx="8"/><text class="dg-small" x="290" y="230" text-anchor="middle">API HTTP</text>
+          <rect class="dg-adapt" x="140" y="380" width="300" height="60" rx="8"/><text class="dg-small" x="290" y="420" text-anchor="middle">Tests auto</text>
+          <rect class="dg-adapt" x="140" y="570" width="300" height="60" rx="8"/><text class="dg-small" x="290" y="610" text-anchor="middle">CLI d'admin</text>
+          <path class="dg-arrow" d="M440,220 L584,220"/><path class="dg-arrow" d="M440,410 L559,410"/><path class="dg-arrow" d="M440,600 L584,600"/>
+
+          <rect class="dg-port" x="1010" y="170" width="200" height="60" rx="8"/><text class="dg-small" x="1110" y="210" text-anchor="middle">stocker</text>
+          <rect class="dg-port" x="1050" y="310" width="200" height="60" rx="8"/><text class="dg-small" x="1150" y="350" text-anchor="middle">encaisser</text>
+          <rect class="dg-port" x="1050" y="450" width="200" height="60" rx="8"/><text class="dg-small" x="1150" y="490" text-anchor="middle">notifier</text>
+          <rect class="dg-port" x="1010" y="590" width="200" height="60" rx="8"/><text class="dg-small" x="1110" y="630" text-anchor="middle">heure</text>
+
+          <rect class="dg-adapt" x="1370" y="170" width="300" height="60" rx="8"/><text class="dg-small" x="1520" y="210" text-anchor="middle">SQLite</text>
+          <rect class="dg-adapt" x="1370" y="310" width="300" height="60" rx="8"/><text class="dg-small" x="1520" y="350" text-anchor="middle">API paiement</text>
+          <rect class="dg-adapt" x="1370" y="450" width="300" height="60" rx="8"/><text class="dg-small" x="1520" y="490" text-anchor="middle">SMTP</text>
+          <rect class="dg-adapt" x="1370" y="590" width="300" height="60" rx="8"/><text class="dg-small" x="1520" y="630" text-anchor="middle">Horloge système</text>
+          <path class="dg-arrow" d="M1370,200 L1216,200"/><path class="dg-arrow" d="M1370,340 L1256,340"/><path class="dg-arrow" d="M1370,480 L1256,480"/><path class="dg-arrow" d="M1370,620 L1216,620"/>
+          <text x="290" y="120" text-anchor="middle">Driving</text>
+          <text x="1520" y="120" text-anchor="middle">Driven</text>
+        </svg>
+        <aside class="notes">3 ports driving, 4 ports driven. Les tests sont un adapter comme un autre. Transition : et nos trois complexités de l'acte 1, elles vont où ?</aside>
+      </section>
+
+      <section class="content">
+        <h3>Les trois complexités, rangées</h3>
+        <table>
+          <tr><th>Essentielle</th><td>Dans l'hexagone&nbsp;: les règles de réservation</td></tr>
+          <tr><th>Obligatoire</th><td>Dans les adapters&nbsp;: HTTP, SQLite, horloge, SMTP</td></tr>
+          <tr><th>Accidentelle</th><td>Elle existe toujours… mais elle ne traverse plus la frontière&nbsp;: une fuite de SQLite reste dans l'adapter SQLite</td></tr>
+        </table>
+        <aside class="notes">Rappel de l'acte 1 (Brooks, Lemaire). L'hexagone ne supprime pas la complexité obligatoire, il lui donne une place. Et il empêche l'accidentelle de contaminer le métier. Transition : à quoi ça ressemble en code ? Commençons par un port driven.</aside>
+      </section>
+
+      <section class="evidence">
+        <h3>Un port driven en JavaScript</h3>
+        <pre><code class="language-javascript" data-trim>
+// domain/ports.js — rien à importer : c'est un contrat, pas du code
+
+/**
+ * @typedef {Object} ReservationStore
+ * @property {(concertId: string) =&gt; Promise&lt;Concert|null&gt;} concertById
+ * @property {(concertId: string) =&gt; Promise&lt;Reservation[]&gt;} reservationsFor
+ * @property {(reservationId: string) =&gt; Promise&lt;Reservation|null&gt;} reservationById
+ * @property {(reservation: Reservation) =&gt; Promise&lt;void&gt;} save   — crée ou met à jour
+ */
+
+/**
+ * @typedef {Object} Clock
+ * @property {() =&gt; Date} now
+ */
+        </code></pre>
+        <p class="caption"><code>exercises/js/02-hexagonal</code> — en JS, le contrat n'existe que dans la doc… et dans la tête des devs (duck typing)</p>
+        <aside class="notes">Pas d'interface en JS : n'importe quel objet qui a les bonnes méthodes fait l'affaire. Le store rend les réservations, c'est le domaine qui calcule les places restantes (et donc l'expiration). Transition : même chose en Rust.</aside>
+      </section>
+
+      <section class="evidence">
+        <h3>Le même port en Rust</h3>
+        <pre><code class="language-rust" data-trim>
+// domain/ports.rs
+pub trait ReservationStore {
+    fn concert_by_id(&amp;self, id: &amp;str) -&gt; Result&lt;Option&lt;Concert&gt;, StoreError&gt;;
+    fn reservations_for(&amp;self, concert_id: &amp;str) -&gt; Result&lt;Vec&lt;Reservation&gt;, StoreError&gt;;
+    fn reservation_by_id(&amp;self, id: &amp;str) -&gt; Result&lt;Option&lt;Reservation&gt;, StoreError&gt;;
+    /// Crée ou met à jour.
+    fn save(&amp;mut self, reservation: &amp;Reservation) -&gt; Result&lt;(), StoreError&gt;;
+}
+
+pub trait Clock {
+    fn now(&amp;self) -&gt; SystemTime;
+}
+        </code></pre>
+        <p class="caption"><code>exercises/rust/ex02-hexagonal</code> — synchrone pour rester lisible</p>
+        <aside class="notes">Ici le contrat est un trait : le compilateur refuse tout adapter qui ne le respecte pas. Transition : comparons.</aside>
+      </section>
+
+      <section class="content">
+        <h3>Même idée, deux garanties</h3>
+        <table>
+          <tr><th></th><th>JavaScript</th><th>Rust</th></tr>
+          <tr><td>Le port</td><td>Une convention (JSDoc)</td><td>Un <code>trait</code></td></tr>
+          <tr><td>Vérifié par</td><td>Les tests… et vous</td><td>Le compilateur</td></tr>
+          <tr><td>Adapter invalide</td><td>Erreur à l'exécution</td><td>Erreur de compilation</td></tr>
+          <tr><td>Coût</td><td>Quasi nul</td><td><code>&amp;dyn Trait</code> (ou génériques)</td></tr>
+        </table>
+        <p class="fragment">Le contrat existe <strong>dans les deux cas</strong>. Seul Rust le vérifie.</p>
+        <aside class="notes">Point clé : l'architecture n'est pas une feature du langage. C'est une discipline que le langage aide plus ou moins. Transition : côté driving maintenant, le use case.</aside>
+      </section>
+
+      <section class="evidence">
+        <h3>Un port driving en JavaScript</h3>
+        <pre><code class="language-javascript" data-trim>
+// domain/reserve-tickets.js
+export function makeReserveTickets({ store, clock }) {
+  return async function reserveTickets({ concertId, category, quantity, buyerId }) {
+    if (quantity &gt; MAX_TICKETS) return { ok: false, reason: 'TOO_MANY_TICKETS' }
+
+    const concert = await store.concertById(concertId)
+    if (!concert) return { ok: false, reason: 'UNKNOWN_CONCERT' }
+    const capacity = concert.capacity[category]
+    // …
+    const now = clock.now()
+    const taken = (await store.reservationsFor(concertId))
+      .filter((r) =&gt; r.category === category &amp;&amp; isActiveAt(r, now))
+      .reduce((sum, r) =&gt; sum + r.quantity, 0)
+    if (taken + quantity &gt; capacity) return { ok: false, reason: 'SOLD_OUT' }
+    // … prix dynamique, création de la réservation (expiresAt = now + HOLD_MS) …
+    await store.save(reservation)
+    return { ok: true, reservation }
+  }
+}
+        </code></pre>
+        <p class="caption"><code>exercises/js/02-hexagonal</code> (extrait)</p>
+        <aside class="notes">Comparer avec le service de l'acte 1 : plus d'HTTP, plus de SQL, plus de Date.now(). Les dépendances arrivent en paramètre. Transition : en Rust.</aside>
+      </section>
+
+      <section class="evidence">
+        <h3>Un port driving en Rust</h3>
+        <pre style="font-size:0.7em"><code class="language-rust" data-trim>
+pub fn reserve_tickets(
+    store: &amp;mut dyn ReservationStore,
+    clock: &amp;dyn Clock,
+    req: ReserveRequest,
+) -&gt; Result&lt;Reservation, ReserveError&gt; {
+    if req.quantity &gt; MAX_TICKETS {
+        return Err(ReserveError::TooManyTickets);
+    }
+    let concert = store.concert_by_id(&amp;req.concert_id)?.ok_or(ReserveError::UnknownConcert)?;
+    let capacity = concert.capacity(req.category);
+
+    let now = clock.now();
+    let taken: u32 = store
+        .reservations_for(&amp;req.concert_id)?
+        .iter()
+        .filter(|r| r.category == req.category &amp;&amp; is_active_at(r, now))
+        .map(|r| r.quantity)
+        .sum();
+    if taken + req.quantity &gt; capacity {
+        return Err(ReserveError::SoldOut);
+    }
+    // … prix dynamique, création de la Reservation …
+    store.save(&amp;reservation)?;
+    Ok(reservation)
+}
+        </code></pre>
+        <p class="caption"><code>exercises/rust/ex02-hexagonal</code> (extrait) — les ports sont passés en <code>&amp;dyn Trait</code></p>
+        <aside class="notes">Les erreurs métier sont des valeurs de l'enum ReserveError, pas des codes HTTP. &dyn ReservationStore : n'importe quel adapter qui implémente le trait. Transition : et qui traduit en HTTP ? L'adapter.</aside>
+      </section>
+
+      <section class="evidence">
+        <h3>Adapter driving&nbsp;: HTTP</h3>
+        <pre><code class="language-javascript" data-trim>
+// adapters/http/routes.js
+const STATUS = {
+  INVALID_QUANTITY: 400, TOO_MANY_TICKETS: 400, UNKNOWN_CATEGORY: 400,
+  UNKNOWN_CONCERT: 404, UNKNOWN_RESERVATION: 404,
+  SOLD_OUT: 409, NOT_PENDING: 409, EXPIRED: 410,
+}
+
+export function reservationRoutes({ reserveTickets, payReservation }) {
+  const router = Router()
+
+  router.post('/concerts/:id/reservations', async (req, res) =&gt; {
+    const result = await reserveTickets({
+      concertId: req.params.id, category: req.body.category,
+      quantity: req.body.quantity, buyerId: req.get('x-buyer-id') ?? 'anonymous',
+    })
+    if (!result.ok) return res.status(STATUS[result.reason]).json({ error: result.reason })
+    res.status(201).json(result.reservation)
+  })
+  // … paiement …
+        </code></pre>
+        <p class="caption"><code>exercises/js/02-hexagonal</code> (extrait) — Express</p>
+        <aside class="notes">La traduction métier → HTTP est ici, et seulement ici. Transition : de l'autre côté, l'adapter de stockage.</aside>
+      </section>
+
+      <section class="evidence">
+        <h3>Adapter driven&nbsp;: SQLite</h3>
+        <pre><code class="language-javascript" data-trim>
+// adapters/sqlite/reservation-store.js
+export function sqliteReservationStore(db) {
+  return {
+    async concertById(id) {
+      const row = db.prepare('SELECT * FROM concerts WHERE id = ?').get(id)
+      return row ? toConcert(row) : null
+    },
+    async reservationsFor(concertId) {
+      return db.prepare('SELECT * FROM reservations WHERE concert_id = ?').all(concertId).map(toReservation)
+    },
+    // … reservationById …
+    async save(r) {
+      db.prepare(`INSERT OR REPLACE INTO reservations
+        (id, concert_id, category, quantity, buyer_id, status, unit_price_cents, expires_at, paid_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(r.id, r.concertId, r.category, r.quantity, r.buyerId, r.status, r.unitPriceCents,
+          r.expiresAt.getTime(), r.paidAt ? r.paidAt.getTime() : null)
+    },
+  }
+}
+        </code></pre>
+        <p class="caption"><code>exercises/js/02-hexagonal</code> (extrait) — <code>node:sqlite</code></p>
+        <aside class="notes">Tout le SQL est là, et la conversion lignes ↔ objets (toConcert, toReservation). Le domaine ne sait pas que SQLite existe. Transition : il reste une question : qui branche tout ça ensemble ?</aside>
+      </section>
+
+      <section class="content">
+        <h3>Le configurateur (<em>composition root</em>)</h3>
+        <p class="lead">Un seul endroit, au démarrage, qui choisit les adapters et les branche sur les ports.</p>
+        <ul>
+          <li>C'est le seul code qui connaît <em>tout le monde</em></li>
+          <li>Prod, tests, démo locale&nbsp;: un configurateur différent, <strong>le même cœur</strong></li>
+        </ul>
+        <p class="caption">Cockburn &amp; Garrido de Paz — <em>Hexagonal Architecture Explained</em>, 2024</p>
+        <aside class="notes">Transition : en code, c'est presque décevant tellement c'est simple.</aside>
+      </section>
+
+      <section class="evidence">
+        <h3>Le configurateur en JavaScript</h3>
+        <pre style="font-size:0.66em"><code class="language-javascript" data-trim>
+// main.js — le seul fichier qui connaît à la fois le domaine ET les adapters
+import { makeReserveTickets } from './domain/reserve-tickets.js'
+import { makePayReservation } from './domain/pay-reservation.js'
+import { openDatabase, sqliteReservationStore, seedDemoConcert } from './adapters/sqlite/reservation-store.js'
+import { systemClock, consolePayment, consoleNotifier } from './adapters/system/index.js'
+import { reservationRoutes } from './adapters/http/routes.js'
+
+const db = openDatabase(new URL('../billetterie.sqlite', import.meta.url).pathname)
+seedDemoConcert(db)
+const store = sqliteReservationStore(db)
+
+const reserveTickets = makeReserveTickets({ store, clock: systemClock })
+const payReservation = makePayReservation({ store, clock: systemClock, payment: consolePayment, notifier: consoleNotifier })
+
+const app = express()
+app.use(express.json())
+app.use(reservationRoutes({ reserveTickets, payReservation }))
+        </code></pre>
+        <p class="caption"><code>exercises/js/02-hexagonal</code> (extrait)</p>
+        <aside class="notes">Pas besoin de framework d'injection : des fonctions et des paramètres. Paiement et mail sont simulés dans la console. Transition : un dernier mot, sur le nommage.</aside>
+      </section>
+
+      <section class="content ask">
+        <h3>Comment s'appelle ce port&nbsp;?</h3>
+        <ul>
+          <li><code>SqliteReservationDao</code></li>
+          <li><code>ReservationRepositoryImpl</code></li>
+          <li><code>ReservationTable</code></li>
+          <li><code>ReservationStore</code></li>
+        </ul>
+        <aside class="notes">Faire voter. Seul le dernier ne mentionne ni une techno ni un pattern technique. Transition : d'où la règle.</aside>
+      </section>
+
+      <section class="punchline accent-sky">
+        <h2>Un port parle la langue du métier, pas celle de la techno.</h2>
+        <aside class="notes">Transition : on a les mots. Maintenant, le mécanisme qui fait que ça tient.</aside>
+      </section>
+
+<!-- ================================================================
+     ACTE 4 : INVERSION DE DÉPENDANCE
+     ================================================================ -->
+
+      <section class="section-slide" data-background-image="assets/atmosphere/marble-teal-magenta.jpg">
+        <h2>Acte 4<br />Le mécanisme&nbsp;: l'inversion de dépendance</h2>
+        <aside class="notes">Transition : avant / après, en un dessin.</aside>
+      </section>
+
+      <section class="diagram">
+        <h3>Avant&nbsp;: le métier dépend du stockage</h3>
+        <svg viewBox="0 0 1800 600">
+          <rect class="dg-core" x="200" y="220" width="460" height="140" rx="16"/>
+          <text class="dg-light" x="430" y="302" text-anchor="middle">ReservationService</text>
+          <rect class="dg-box" x="1140" y="220" width="460" height="140" rx="16"/>
+          <text x="1370" y="302" text-anchor="middle">ReservationRepository</text>
+          <path class="dg-arrow-bad" d="M660,290 L1130,290"/>
+          <text class="dg-bad-t" x="895" y="260" text-anchor="middle">import</text>
+          <text class="dg-small" x="430" y="430" text-anchor="middle">métier</text>
+          <text class="dg-small" x="1370" y="430" text-anchor="middle">technique (SQL, ORM)</text>
+        </svg>
+        <aside class="notes">La flèche « import » va du métier vers la technique : changer le technique casse le métier. Transition : maintenant on inverse.</aside>
+      </section>
+
+      <section class="diagram">
+        <h3>Après&nbsp;: le stockage dépend du métier</h3>
+        <svg viewBox="0 0 1800 600">
+          <rect class="dg-hex" x="120" y="60" width="980" height="440" rx="24"/>
+          <text x="610" y="110" text-anchor="middle">Domaine</text>
+          <rect class="dg-core" x="170" y="220" width="400" height="140" rx="16"/>
+          <text class="dg-light" x="370" y="302" text-anchor="middle">reserveTickets</text>
+          <rect class="dg-port" x="680" y="220" width="370" height="140" rx="16"/>
+          <text x="865" y="285" text-anchor="middle">ReservationStore</text>
+          <text class="dg-small" x="865" y="325" text-anchor="middle">(port)</text>
+          <rect class="dg-adapt" x="1280" y="220" width="400" height="140" rx="16"/>
+          <text x="1480" y="285" text-anchor="middle">sqliteStore</text>
+          <text class="dg-small" x="1480" y="325" text-anchor="middle">(adapter)</text>
+          <path class="dg-arrow" d="M570,290 L674,290"/>
+          <path class="dg-arrow-good" d="M1280,290 L1056,290"/>
+          <text x="1165" y="260" text-anchor="middle" fill="#0f8a7a">implémente</text>
+        </svg>
+        <aside class="notes">Le port vit DANS le domaine. L'adapter, dehors, dépend du port. La flèche technique a changé de sens. Transition : ce principe a un nom et un auteur.</aside>
+      </section>
+
+      <section class="content">
+        <h3>Dependency Inversion Principle</h3>
+        <ul>
+          <li>Les modules de haut niveau ne doivent pas dépendre des modules de bas niveau&nbsp;: <strong>les deux dépendent d'abstractions</strong></li>
+          <li>Les abstractions ne dépendent pas des détails&nbsp;: <strong>ce sont les détails qui dépendent des abstractions</strong></li>
+        </ul>
+        <p class="fragment">Hexagonale = DIP appliqué <strong>systématiquement</strong> à la frontière de l'appli, et l'abstraction appartient au métier.</p>
+        <p class="caption">Robert C. Martin — <em>The Dependency Inversion Principle</em>, C++ Report, 1996 (paraphrase)</p>
+        <aside class="notes">Transition : en JS, rien ne garantit ça. Un import suffit à tout casser.</aside>
+      </section>
+
+      <section class="evidence">
+        <h3>JavaScript&nbsp;: une discipline</h3>
+        <pre><code class="language-javascript" data-trim data-line-numbers="2">
+// domain/reserve-tickets.js
+import { openDatabase } from '../adapters/sqlite/reservation-store.js'   // 💥 et voilà.
+
+export function makeReserveTickets({ store, clock }) {
+  // …
+}
+        </code></pre>
+        <p class="caption">Rien n'empêche cet import. Parades&nbsp;: revue de code, règles de lint (ex. restriction d'imports), tests d'architecture.</p>
+        <aside class="notes">Une ligne, et le domaine dépend de nouveau de la base. Transition : en Rust, on peut faire garder la frontière par le compilateur.</aside>
+      </section>
+
+      <section class="evidence">
+        <h3>Rust&nbsp;: faire garder la frontière</h3>
+        <pre><code class="language-toml" data-trim>
+# Dans les exercices : un seul crate, la frontière est une convention
+#   grep -r "axum\|rusqlite" src/domain   → doit rester vide
+#
+# Pour que le compilateur la garde : un crate par rôle
+[workspace]
+members = ["domain", "adapter-http", "adapter-sqlite", "app"]
+
+# domain/Cargo.toml
+[dependencies]
+# rien. Ni axum, ni rusqlite, ni tokio.
+
+# adapter-sqlite/Cargo.toml
+[dependencies]
+domain   = { path = "../domain" }
+rusqlite = { version = "0.43", features = ["bundled"] }
+        </code></pre>
+        <p class="caption">Avec un crate <code>domain</code> séparé, importer <code>rusqlite</code> dans le métier ne compile plus&nbsp;: il ne le connaît pas</p>
+        <aside class="notes">Les exercices restent en un seul crate pour la simplicité (la règle est écrite dans src/lib.rs). La version « crates séparés » inscrit la règle de dépendance dans le graphe de crates. Transition : la formule à retenir.</aside>
+      </section>
+
+      <section class="punchline accent-blue">
+        <h2>Les dépendances pointent vers le métier.</h2>
+        <aside class="notes">Transition : bon, c'est joli. Mais concrètement, qu'est-ce que ça nous achète ?</aside>
+      </section>
+
+<!-- ================================================================
+     ACTE 5 : CE QUE ÇA ACHÈTE
+     ================================================================ -->
+
+      <section class="section-slide" data-background-image="assets/atmosphere/marble-teal-magenta.jpg">
+        <h2>Acte 5<br />Ce que ça achète</h2>
+        <aside class="notes">Transition : on change juste le configurateur.</aside>
+      </section>
+
+      <section class="diagram">
+        <h3>Même hexagone, autres adapters</h3>
+        <svg viewBox="0 0 1800 700">
+          <polygon class="dg-hex" points="1200,350 1050,610 750,610 600,350 750,90 1050,90"/>
+          <rect class="dg-core" x="740" y="290" width="320" height="120" rx="16"/>
+          <text class="dg-light" x="900" y="362" text-anchor="middle">Billetterie</text>
+          <rect class="dg-adapt" x="120" y="300" width="360" height="100" rx="10"/>
+          <text x="300" y="362" text-anchor="middle">Test (node:test)</text>
+          <path class="dg-arrow" d="M480,350 L594,350"/>
+          <rect class="dg-adapt" x="1320" y="170" width="380" height="100" rx="10"/>
+          <text x="1510" y="232" text-anchor="middle">Store en mémoire</text>
+          <rect class="dg-adapt" x="1320" y="430" width="380" height="100" rx="10"/>
+          <text x="1510" y="492" text-anchor="middle">Horloge figée</text>
+          <path class="dg-arrow" d="M1320,220 L1130,250"/>
+          <path class="dg-arrow" d="M1320,480 L1130,450"/>
+          <text class="dg-small" x="900" y="680" text-anchor="middle">Pas de réseau, pas de base, pas d'attente&nbsp;: des millisecondes</text>
+        </svg>
+        <aside class="notes">Transition : ces deux adapters de test, c'est vous qui allez les écrire.</aside>
+      </section>
+
+      <section class="exercise">
+        <div class="tag">Exercice 2 — ~15 min</div>
+        <h3>L'horloge, c'est un port</h3>
+        <pre class="clone"><code class="language-bash" data-trim>
+git clone -b ex02-js --single-branch https://github.com/fteychene/cours-hexagonal-polytech.git
+git clone -b ex02-rust --single-branch https://github.com/fteychene/cours-hexagonal-polytech.git
+</code></pre>
+        <p>En JavaScript <strong>ou</strong> en Rust, au choix&nbsp;:</p>
+        <ol>
+          <li>Écrivez l'adapter de stockage <strong>en mémoire</strong></li>
+          <li>Écrivez une <strong>horloge contrôlable</strong> (qu'on peut faire avancer)</li>
+          <li>Testez qu'une réservation non payée <strong>expire après 10 minutes</strong> — sans attendre 10 minutes</li>
+        </ol>
+        <aside class="notes">Les élèves partent du code de la version hexagonale : seuls src/adapters/memory et les tests sont à écrire. Bonus pour les rapides : tester qu'une réservation expirée libère ses places. Transition : on corrige ensemble.</aside>
+      </section>
+      <section class="evidence">
+        <h3>Correction — les adapters de test</h3>
+        <pre style="font-size:0.7em"><code class="language-javascript" data-trim>
+// adapters/memory/reservation-store.js
+export function inMemoryReservationStore({ concerts = [] } = {}) {
+  const concertsById = new Map(concerts.map((c) =&gt; [c.id, c]))
+  const reservations = new Map()
+  return {
+    async concertById(id) { return concertsById.get(id) ?? null },
+    async reservationsFor(concertId) { return [...reservations.values()].filter((r) =&gt; r.concertId === concertId) },
+    async reservationById(id) { return reservations.get(id) ?? null },
+    async save(reservation) { reservations.set(reservation.id, { ...reservation }) },
+  }
+}
+
+// adapters/memory/clock.js
+export function controllableClock(startIso) {
+  let current = new Date(startIso)
+  return {
+    now() { return new Date(current) },
+    advanceMinutes(minutes) { current = new Date(current.getTime() + minutes * 60_000) },
+  }
+}
+        </code></pre>
+        <p class="caption"><code>exercises/solutions/js/02-hexagonal</code></p>
+        <aside class="notes">Une vingtaine de lignes. Pas de framework de mock. Transition : et le test qui va avec.</aside>
+      </section>
+
+      <section class="evidence">
+        <h3>Correction — le test, en JavaScript</h3>
+        <pre><code class="language-javascript" data-trim>
+test('une réservation non payée après 10 minutes ne peut plus être payée', async () =&gt; {
+  const { reserve, pay, clock, payment } = setup()
+  const { reservation } = await reserve({ concertId: 'c1', category: 'fosse', quantity: 2, buyerId: 'alice' })
+
+  clock.advanceMinutes(10)
+  const result = await pay({ reservationId: reservation.id })
+
+  assert.deepEqual(result, { ok: false, reason: 'EXPIRED' })
+  assert.deepEqual(payment.charges, [])
+})
+        </code></pre>
+        <p class="caption"><code>exercises/solutions/js/02-hexagonal</code> — <code>setup()</code> branche le store en mémoire, l'horloge et les faux paiement / notification</p>
+        <aside class="notes">On teste « 10 minutes » sans attendre 10 minutes. Comparer avec l'exercice 1 : impossible sans horloge injectée. Transition : en Rust, c'est la même chose avec le compilateur en plus.</aside>
+      </section>
+
+      <section class="evidence">
+        <h3>Correction — le test, en Rust</h3>
+        <pre style="font-size:0.7em"><code class="language-rust" data-trim>
+#[test]
+fn une_reservation_non_payee_apres_10_minutes_ne_peut_plus_etre_payee() {
+    let mut store = InMemoryStore::new(vec![concert()]);
+    let mut clock = ControllableClock::starting_at(SystemTime::UNIX_EPOCH);
+    let mut payment = RecordingPayment::default();
+    let mut notifier = RecordingNotifier::default();
+
+    let reservation = reserve_tickets(&amp;mut store, &amp;clock, req(Category::Fosse, 2, "alice")).unwrap();
+    clock.advance_minutes(10);
+    let result = pay_reservation(&amp;mut store, &amp;clock, &amp;mut payment, &amp;mut notifier, &amp;reservation.id);
+
+    assert_eq!(result, Err(PayError::Expired));
+    assert!(payment.charges.is_empty());
+}
+        </code></pre>
+        <p class="caption"><code>exercises/solutions/rust/ex02-hexagonal</code></p>
+        <aside class="notes">Sans horloge injectée, ce test serait soit lent, soit flaky. Transition : et ce n'est pas que pour les tests.</aside>
+      </section>
+
+      <section class="content">
+        <h3>Des adapters interchangeables</h3>
+        <ul>
+          <li>Aujourd'hui HTTP, demain une CLI d'admin&nbsp;: <strong>nouvel adapter, même cœur</strong></li>
+          <li>SQLite → API externe&nbsp;: <strong>nouvel adapter, même cœur</strong></li>
+          <li>Démo locale sans infra&nbsp;: adapters en mémoire</li>
+          <li class="fragment">Relisez l'intention&nbsp;: <em>« driven by users, programs, automated test or batch scripts »</em> — c'est exactement ça.</li>
+        </ul>
+        <p class="caption">Cockburn, 2005</p>
+        <aside class="notes">Transition : et le test, dans tout ça, c'est quoi ? Un adapter driving comme les autres.</aside>
+      </section>
+
+      <section class="punchline accent-mint">
+        <h2>Le test est le premier client de votre application.</h2>
+        <aside class="notes">Il arrive avant le front, avant l'API publique. Transition : avant la pause, une dernière idée à garder en tête.</aside>
+      </section>
+
+
+      <section class="punchline accent-violet">
+        <h2>L'hexagone vous dit où mettre la frontière.</h2>
+        <p class="support fragment">Il ne vous dit absolument pas quoi mettre dedans.</p>
+        <aside class="notes">Teaser pour après la pause. Transition : pause !</aside>
+      </section>
+
+      <section class="section-slide" data-background-image="assets/atmosphere/marble-teal-magenta.jpg">
+        <h2>☕ Pause</h2>
+        <aside class="notes">Transition (au retour) : on avait laissé une question en suspens : qu'est-ce qu'on met dans l'hexagone ?</aside>
+      </section>
+
+<!-- ================================================================
+     BLOC 2 — LA FAMILLE
+     ================================================================ -->
+
+      <section class="section-slide" data-background-image="assets/atmosphere/marble-teal-magenta.jpg">
+        <h2>Bloc 2 — La famille</h2>
+        <aside class="notes">Transition : rappel express de la première partie, en un dessin.</aside>
+      </section>
+
+      <section class="diagram">
+        <h3>Ce qu'on a vu</h3>
+        <svg viewBox="0 0 1800 640">
+          <polygon class="dg-hex" points="1200,320 1050,580 750,580 600,320 750,60 1050,60"/>
+          <rect class="dg-bad" x="760" y="250" width="280" height="140" rx="16"/>
+          <text class="dg-big" x="900" y="335" text-anchor="middle">???</text>
+          <text x="330" y="300" text-anchor="middle">Driving</text>
+          <text class="dg-small" x="330" y="345" text-anchor="middle">HTTP, CLI, tests</text>
+          <text x="1470" y="300" text-anchor="middle">Driven</text>
+          <text class="dg-small" x="1470" y="345" text-anchor="middle">DB, paiement, mail, horloge</text>
+          <path class="dg-arrow" d="M480,320 L594,320"/>
+          <path class="dg-arrow" d="M1320,320 L1206,320"/>
+        </svg>
+        <aside class="notes">Ports, adapters, dépendances vers l'intérieur. Mais le centre est vide. Transition : la question du jour.</aside>
+      </section>
+
+      <section class="content ask">
+        <h3>Question</h3>
+        <p class="lead">Dans l'hexagone, on met quoi&nbsp;? Et comment on l'organise&nbsp;?</p>
+        <p class="fragment">Cockburn ne le dit pas. C'est voulu&nbsp;: l'hexagonale est une architecture de <strong>frontière</strong>.</p>
+        <aside class="notes">Prendre quelques idées dans la salle. Transition : une première famille de réponses : le DDD.</aside>
+      </section>
+
+<!-- ================================================================
+     ACTE 6 : DDD
+     ================================================================ -->
+
+      <section class="section-slide" data-background-image="assets/atmosphere/marble-teal-magenta.jpg">
+        <h2>Acte 6<br />L'intérieur&nbsp;: Domain-Driven Design</h2>
+        <aside class="notes">Transition : on va frôler le DDD, pas le traiter. C'est un sujet de cours à lui tout seul.</aside>
+      </section>
+
+      <section class="content">
+        <h3>DDD, en une phrase</h3>
+        <p class="lead">Mettre le modèle du domaine — et les gens du métier — au centre de la conception.</p>
+        <ul>
+          <li>Eric Evans, 2003&nbsp;: <em>Domain-Driven Design</em> — le «&nbsp;Blue Book&nbsp;»</li>
+          <li>Vaughn Vernon, 2013&nbsp;: <em>Implementing DDD</em>, chap. 4 — présente l'hexagonale comme architecture d'accueil d'un modèle DDD</li>
+        </ul>
+        <p class="caption">Evans 2003, Addison-Wesley — Vernon 2013, Addison-Wesley, chap. 4 «&nbsp;Hexagonal or Ports and Adapters&nbsp;»</p>
+        <aside class="notes">Transition : l'image, c'est un écrin.</aside>
+      </section>
+
+      <section class="diagram">
+        <h3>L'hexagone comme écrin du modèle</h3>
+        <svg viewBox="0 0 1800 700">
+          <polygon class="dg-hex" points="1260,350 1080,662 720,662 540,350 720,38 1080,38"/>
+          <rect class="dg-box" x="700" y="130" width="400" height="90" rx="12"/>
+          <text class="dg-small" x="900" y="185" text-anchor="middle">Use cases (ports driving)</text>
+          <rect class="dg-core" x="680" y="260" width="440" height="230" rx="16"/>
+          <text class="dg-light" x="900" y="320" text-anchor="middle">Modèle du domaine</text>
+          <text class="dg-light dg-small" x="900" y="370" text-anchor="middle">Concert, Reservation,</text>
+          <text class="dg-light dg-small" x="900" y="405" text-anchor="middle">Tarif, Catégorie…</text>
+          <text class="dg-light dg-small" x="900" y="450" text-anchor="middle">règles + invariants</text>
+          <rect class="dg-port" x="700" y="525" width="400" height="80" rx="12"/>
+          <text class="dg-small" x="900" y="575" text-anchor="middle">Ports driven</text>
+        </svg>
+        <aside class="notes">L'hexagone protège, le DDD remplit. Transition : premier outil DDD : le langage.</aside>
+      </section>
+
+      <section class="content">
+        <h3>Le langage ubiquitaire</h3>
+        <p>Le code parle <strong>comme le métier</strong>. Même mots, même sens, partout.</p>
+        <table>
+          <tr><th>Le métier dit…</th><th>Le code dit…</th></tr>
+          <tr><td>« la réservation expire »</td><td><code>reservation.expire()</code></td></tr>
+          <tr><td>« il reste combien en fosse ? »</td><td><code>concert.placesRestantes(Fosse)</code></td></tr>
+          <tr><td>« c'est complet »</td><td><code>SoldOut</code></td></tr>
+          <tr><td class="fragment">« la ligne passe en statut 3 »</td><td class="fragment">❌ personne ne dit ça</td></tr>
+        </table>
+        <p class="caption">Evans, 2003 — <em>Ubiquitous Language</em></p>
+        <aside class="notes">Transition : deuxième outil : un modèle qui a du comportement. Retour sur notre entité anémique.</aside>
+      </section>
+
+      <section class="evidence">
+        <h3>Avant&nbsp;: <code>Concert</code> est un sac de données</h3>
+        <pre><code class="language-javascript" data-trim>
+// domain/concert.js
+export class Concert {
+  constructor({ id, name, capacity, basePriceCents }) {
+    this.id = id
+    this.name = name
+    this.capacity = capacity // { fosse: number, gradin: number }
+    this.basePriceCents = basePriceCents
+  }
+}
+
+// … et toutes les règles vivent dans reserve-tickets.js :
+// 6 billets max, survente, prix dynamique, expiration
+        </code></pre>
+        <p class="caption"><code>exercises/js/03-modele</code></p>
+        <aside class="notes">Qui garantit qu'on ne survend pas ? Le use case. Et le prochain use case qui crée une réservation (une CLI d'admin ?) devra recopier les règles. Transition : avant de corriger ça, une distinction importante.</aside>
+      </section>
+
+
+      <section class="content">
+        <h3>Entité ORM ≠ entité métier</h3>
+        <table>
+          <tr><th></th><th>Entité ORM</th><th>Entité métier</th></tr>
+          <tr><td>Façonnée par</td><td>La table</td><td>Les règles</td></tr>
+          <tr><td>Vit</td><td>Dans l'adapter de stockage</td><td>Dans le domaine</td></tr>
+          <tr><td>Contient</td><td>Des colonnes</td><td>Du comportement + des invariants</td></tr>
+          <tr><td>Change quand</td><td>Le schéma change</td><td>Le métier change</td></tr>
+        </table>
+        <p class="fragment">L'adapter <strong>traduit</strong> de l'une à l'autre. Oui, c'est du code en plus. C'est le prix de la frontière.</p>
+        <aside class="notes">C'était la deuxième moitié de « entités techniques » dans la question d'ouverture. Transition : côté Rust, ça se voit encore mieux.</aside>
+      </section>
+
+      <section class="evidence">
+        <h3>Rust&nbsp;: le mapping vit dans l'adapter</h3>
+        <pre><code class="language-rust" data-trim>
+// adapters/sqlite.rs — le seul fichier qui connaît rusqlite
+fn to_reservation(row: &amp;Row) -&gt; rusqlite::Result&lt;Reservation&gt; {
+    let category: String = row.get("category")?;
+    let status: String = row.get("status")?;
+    Ok(Reservation {
+        id: row.get("id")?,
+        // une ligne incohérente en base est rejetée ICI, pas dans le métier
+        category: Category::parse(&amp;category).ok_or(rusqlite::Error::InvalidQuery)?,
+        status: match status.as_str() {
+            "PENDING" =&gt; Status::Pending,
+            "PAID" =&gt; Status::Paid,
+            "EXPIRED" =&gt; Status::Expired,
+            _ =&gt; return Err(rusqlite::Error::InvalidQuery),
+        },
+        expires_at: from_ms(row.get("expires_at")?),
+        // …
+    })
+}
+        </code></pre>
+        <p class="caption"><code>exercises/rust/ex02-hexagonal</code> (extrait)</p>
+        <aside class="notes">Le domaine n'a aucune trace de rusqlite : la table parle en String et en millisecondes, le domaine en Category, Status et SystemTime. Transition : dernier outil DDD qu'on va effleurer : les invariants, et l'agrégat.</aside>
+      </section>
+
+      <section class="content">
+        <h3>Invariants et agrégat (en survol)</h3>
+        <ul>
+          <li><strong>Invariant</strong>&nbsp;: une règle toujours vraie — «&nbsp;jamais plus de places réservées que la capacité&nbsp;»</li>
+          <li><strong>Agrégat</strong>&nbsp;: le groupe d'objets qui garantit un invariant, modifié via une seule porte d'entrée (la racine)</li>
+          <li>Ici&nbsp;: <code>Concert</code> garantit «&nbsp;pas de survente&nbsp;» et «&nbsp;6 billets max&nbsp;»</li>
+        </ul>
+        <p class="caption">Evans, 2003 — <em>Aggregates</em></p>
+        <aside class="notes">On n'entre pas dans la théorie (taille des agrégats, transactions…). Transition : avant de passer au code, une question pour vous.</aside>
+      </section>
+
+
+      <section class="content ask">
+        <h3>Où mettriez-vous le prix dynamique&nbsp;?</h3>
+        <p class="lead">«&nbsp;Majoration au-delà de 80&nbsp;% de remplissage&nbsp;»</p>
+        <ul>
+          <li>Dans le controller&nbsp;?</li>
+          <li>Dans le use case&nbsp;?</li>
+          <li>Dans <code>Concert</code>&nbsp;?</li>
+          <li>Dans un objet <code>Tarification</code> à part&nbsp;?</li>
+        </ul>
+        <aside class="notes">Pas de réponse unique ; le but est d'argumenter. Pistes : il dépend du remplissage → Concert le connaît ; mais les règles de prix changent souvent → objet dédié (Parnas !). Transition : à vous de déplacer une règle.</aside>
+      </section>
+      <section class="exercise">
+        <div class="tag">Exercice 3 — ~10 min</div>
+        <h3>Rendre la règle au modèle</h3>
+        <pre class="clone"><code class="language-bash" data-trim>
+git clone -b ex03-js --single-branch https://github.com/fteychene/cours-hexagonal-polytech.git
+git clone -b ex03-rust --single-branch https://github.com/fteychene/cours-hexagonal-polytech.git
+</code></pre>
+        <ol>
+          <li>Déplacez la règle «&nbsp;6 billets max&nbsp;» du use case vers l'objet métier</li>
+          <li>Qu'est-ce que ça change pour vos tests&nbsp;?</li>
+          <li>Qu'est-ce que ça change pour quelqu'un qui lit le code pour la première fois&nbsp;?</li>
+        </ol>
+        <aside class="notes">4 tests verts au départ, qui doivent le rester. Discussion attendue : les tests du modèle n'ont même plus besoin d'adapters du tout. Transition : on corrige.</aside>
+      </section>
+      <section class="evidence">
+        <h3>Correction — les règles vivent dans <code>Concert</code></h3>
+        <pre style="font-size:0.7em"><code class="language-javascript" data-trim>
+// domain/concert.js
+/** Décide d'une réservation. Ne fait aucun effet : renvoie une valeur. */
+reserve({ category, quantity, buyerId, reservations, now }) {
+  if (!Number.isInteger(quantity) || quantity &lt; 1) return { ok: false, reason: 'INVALID_QUANTITY' }
+  if (quantity &gt; MAX_TICKETS) return { ok: false, reason: 'TOO_MANY_TICKETS' }
+  const capacity = this.capacity[category]
+  if (capacity === undefined) return { ok: false, reason: 'UNKNOWN_CATEGORY' }
+
+  const taken = this.takenSeats(category, reservations, now)
+  if (taken + quantity &gt; capacity) return { ok: false, reason: 'SOLD_OUT' }
+
+  return { ok: true, reservation: { /* …, */ unitPriceCents: this.priceFor(category, taken) } }
+}
+
+// domain/reserve-tickets.js — il ne reste que l'orchestration
+const result = concert.reserve({
+  category, quantity, buyerId, reservations: await store.reservationsFor(concertId), now: clock.now(),
+})
+if (result.ok) await store.save(result.reservation)
+        </code></pre>
+        <p class="caption"><code>exercises/solutions/js/03-modele</code> (extrait)</p>
+        <aside class="notes">La règle est à un seul endroit. Le use case ne fait plus que charger, demander au modèle, sauver. Et les tests de Concert n'ont besoin d'aucun adapter. Transition : même chose en Rust.</aside>
+      </section>
+      <section class="evidence">
+        <h3>Correction — <code>Concert::reserve</code> en Rust</h3>
+        <pre style="font-size:0.7em"><code class="language-rust" data-trim>
+impl Concert {
+    /// Décide d'une réservation. Ne fait aucun effet : renvoie une valeur.
+    pub fn reserve(
+        &amp;self,
+        category: Category,
+        quantity: u32,
+        buyer_id: &amp;str,
+        existing: &amp;[Reservation],
+        now: SystemTime,
+    ) -&gt; Result&lt;Reservation, ReserveError&gt; {
+        if quantity &gt; MAX_TICKETS {
+            return Err(ReserveError::TooManyTickets);
+        }
+        let taken = self.taken_seats(category, existing, now);
+        if taken + quantity &gt; self.capacity(category) {
+            return Err(ReserveError::SoldOut);
+        }
+        // … Ok(Reservation { status: Status::Pending, expires_at: now + HOLD, … })
+    }
+}
+        </code></pre>
+        <p class="caption"><code>exercises/solutions/rust/ex03-modele</code> (extrait)</p>
+        <aside class="notes">Impossible de réserver sans passer par Concert::reserve : les invariants sont protégés. Et la méthode ne touche à rien : elle prend des valeurs, rend une valeur — on la retrouvera à l'acte 8. Transition : la formule.</aside>
+      </section>
+
+
+      <section class="punchline accent-coral">
+        <h2>Le modèle est façonné par les règles, pas par les tables.</h2>
+        <aside class="notes">Transition : changeons de cousin. Le plus célèbre : Clean Architecture.</aside>
+      </section>
+
+<!-- ================================================================
+     ACTE 7 : CLEAN ARCHITECTURE
+     ================================================================ -->
+
+      <section class="section-slide" data-background-image="assets/atmosphere/marble-teal-magenta.jpg">
+        <h2>Acte 7<br />Clean Architecture</h2>
+        <aside class="notes">Transition : d'où ça sort ?</aside>
+      </section>
+
+      <section class="content">
+        <h3>2012&nbsp;: Uncle Bob fait la synthèse</h3>
+        <ul>
+          <li>Billet de blog <em>The Clean Architecture</em> (2012), puis livre (2017)</li>
+          <li>Il cite explicitement ses inspirations, dont <strong>Hexagonal Architecture</strong> (Cockburn) et <strong>Onion Architecture</strong> (Palermo)</li>
+          <li>Son constat&nbsp;: toutes ces architectures visent la même chose — la séparation des préoccupations par couches concentriques</li>
+        </ul>
+        <p class="caption">Robert C. Martin — blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html</p>
+        <aside class="notes">Transition : le dessin célèbre.</aside>
+      </section>
+
+      <section class="diagram">
+        <h3>Les cercles</h3>
+        <svg viewBox="0 0 1800 820">
+          <circle class="dg-ring4" cx="900" cy="410" r="390"/>
+          <circle class="dg-ring3" cx="900" cy="410" r="290"/>
+          <circle class="dg-ring2" cx="900" cy="410" r="190"/>
+          <circle class="dg-ring1" cx="900" cy="410" r="95"/>
+          <text class="dg-small" x="900" y="418" text-anchor="middle">Entities</text>
+          <text class="dg-small" x="900" y="268" text-anchor="middle">Use Cases</text>
+          <text class="dg-small" x="900" y="168" text-anchor="middle">Interface Adapters</text>
+          <text class="dg-small" x="900" y="70" text-anchor="middle">Frameworks &amp; Drivers</text>
+          <path class="dg-arrow" d="M1380,410 L1300,410"/>
+          <path class="dg-arrow" d="M1300,410 L1200,410"/>
+          <path class="dg-arrow" d="M1200,410 L1100,410"/>
+          <path class="dg-arrow" d="M1100,410 L1000,410"/>
+          <text class="dg-small" x="1560" y="420" text-anchor="middle">dépendances</text>
+        </svg>
+        <p class="caption">Redessiné d'après Martin, 2012</p>
+        <aside class="notes">Toutes les flèches pointent vers le centre. Ça vous rappelle quelque chose ? Transition : la règle, mot pour mot.</aside>
+      </section>
+
+      <section class="quote">
+        <span class="glyph">&ldquo;</span>
+        <p class="quote-text">This rule says that source code dependencies can only point inwards.</p>
+        <p class="attribution">Robert C. Martin — <em>The Clean Architecture</em>, 2012 — «&nbsp;The Dependency Rule&nbsp;»</p>
+        <aside class="notes">C'est notre punchline de l'acte 4, avec d'autres mots. Transition : les quatre cercles un par un.</aside>
+      </section>
+
+      <section class="content">
+        <h3>Les quatre cercles</h3>
+        <table>
+          <tr><th>Cercle</th><th>Contient</th><th>Billetterie</th></tr>
+          <tr><td>Entities</td><td>Règles métier de l'entreprise</td><td><code>Concert</code>, <code>Reservation</code></td></tr>
+          <tr><td>Use Cases</td><td>Règles propres à l'application</td><td><code>reserveTickets</code></td></tr>
+          <tr><td>Interface Adapters</td><td>Controllers, presenters, gateways</td><td>routes HTTP, store SQLite</td></tr>
+          <tr><td>Frameworks &amp; Drivers</td><td>Web, DB, outils</td><td>Express / axum, SQLite</td></tr>
+        </table>
+        <p class="caption">Martin, 2012 ; Martin, <em>Clean Architecture</em>, 2017</p>
+        <aside class="notes">Transition : superposons au dessin de Cockburn.</aside>
+      </section>
+
+      <section class="diagram">
+        <h3>Cercles ↔ hexagone</h3>
+        <svg viewBox="0 0 1800 760">
+          <circle class="dg-ring4" cx="420" cy="380" r="320"/>
+          <circle class="dg-ring3" cx="420" cy="380" r="235"/>
+          <circle class="dg-ring2" cx="420" cy="380" r="150"/>
+          <circle class="dg-ring1" cx="420" cy="380" r="70"/>
+          <text class="dg-small" x="420" y="388" text-anchor="middle">Entities</text>
+          <text class="dg-small" x="420" y="270" text-anchor="middle">Use Cases</text>
+          <text class="dg-small" x="420" y="180" text-anchor="middle">Adapters</text>
+          <text class="dg-small" x="420" y="95" text-anchor="middle">Frameworks</text>
+
+          <polygon class="dg-hex" points="1640,380 1490,640 1190,640 1040,380 1190,120 1490,120"/>
+          <rect class="dg-core" x="1220" y="300" width="240" height="160" rx="14"/>
+          <text class="dg-light dg-small" x="1340" y="370" text-anchor="middle">Domaine</text>
+          <text class="dg-light dg-small" x="1340" y="405" text-anchor="middle">+ use cases</text>
+          <text class="dg-small" x="1340" y="200" text-anchor="middle">ports</text>
+          <text class="dg-small" x="1100" y="712" text-anchor="start">adapters + frameworks : dehors</text>
+
+          <path class="dg-dash" d="M490,380 L1220,380"/>
+          <path class="dg-dash" d="M420,145 L1300,200"/>
+          <path class="dg-dash" d="M700,560 L1090,700"/>
+        </svg>
+        <aside class="notes">L'hexagone dit « dedans/dehors ». Clean découpe le dedans en deux (entities / use cases) et le dehors en deux (adapters / frameworks). Transition : quelles différences, alors ?</aside>
+      </section>
+
+      <section class="content">
+        <h3>Même idée, plus prescriptive</h3>
+        <ul>
+          <li>Hexagonale&nbsp;: <strong>une frontière</strong>, rien sur l'intérieur</li>
+          <li>Clean&nbsp;: <strong>des couches nommées</strong> à l'intérieur et à l'extérieur</li>
+          <li>Clean ajoute des rôles précis&nbsp;: <em>interactor</em> (un use case = un objet), <em>presenter</em>, <em>request/response models</em></li>
+          <li class="fragment">Plus de structure = plus de guidage… et plus de cérémonie</li>
+        </ul>
+        <aside class="notes">Transition : vérifions que vous savez naviguer de l'un à l'autre.</aside>
+      </section>
+
+      <section class="exercise">
+        <div class="tag">Exercice 4 — ~10 min</div>
+        <h3>Ranger la billetterie dans les cercles</h3>
+        <pre class="clone"><code class="language-bash" data-trim>
+git clone -b ex04-clean --single-branch https://github.com/fteychene/cours-hexagonal-polytech.git
+</code></pre>
+        <p>Sur votre clone de l'exercice 2 (<code>ex02-js</code> ou <code>ex02-rust</code>)&nbsp;:</p>
+        <ol>
+          <li>Prenez chaque fichier de la billetterie hexagonale</li>
+          <li>Placez-le dans un cercle de Clean Architecture</li>
+          <li>Repérez ce qui <strong>ne rentre nulle part</strong>… ou qui devrait être <strong>coupé en deux</strong></li>
+        </ol>
+        <aside class="notes">Attendu : main.js (configurateur) n'a pas de cercle évident ; reserve-tickets.js mélange parfois règle d'entreprise et règle d'application. Transition : la formule.</aside>
+      </section>
+
+      <section class="punchline accent-blue">
+        <h2>Même règle, plus de cercles.</h2>
+        <aside class="notes">Transition : dernier cousin, et c'est le plus « fonctionnel » : on va pousser la frontière encore plus loin.</aside>
+      </section>
+
+<!-- ================================================================
+     ACTE 8 : FUNCTIONAL CORE, IMPERATIVE SHELL
+     ================================================================ -->
+
+      <section class="section-slide" data-background-image="assets/atmosphere/marble-teal-magenta.jpg">
+        <h2>Acte 8<br />Functional Core, Imperative Shell</h2>
+        <aside class="notes">Transition : l'idée vient d'un screencast et d'un talk de Gary Bernhardt.</aside>
+      </section>
+
+      <section class="content">
+        <h3>Gary Bernhardt, 2012</h3>
+        <ul>
+          <li><strong>Functional core</strong>&nbsp;: beaucoup de comportement (de chemins), <strong>peu de dépendances</strong></li>
+          <li><strong>Imperative shell</strong>&nbsp;: peu de comportement, <strong>beaucoup de dépendances</strong></li>
+          <li>Entre les deux&nbsp;: des <strong>valeurs</strong>. Les valeurs sont la frontière.</li>
+        </ul>
+        <p class="caption">Gary Bernhardt — screencast <em>Functional Core, Imperative Shell</em> et talk <em>Boundaries</em> (2012) — destroyallsoftware.com/talks/boundaries</p>
+        <aside class="notes">Recommander le talk Boundaries, 30 min, à regarder. Transition : en dessin.</aside>
+      </section>
+
+      <section class="diagram">
+        <h3>Le cœur décide, la coquille exécute</h3>
+        <svg viewBox="0 0 1800 700">
+          <rect class="dg-box" x="200" y="60" width="1400" height="580" rx="40"/>
+          <text x="900" y="115" text-anchor="middle">Imperative shell&nbsp;: I/O, horloge, base, HTTP</text>
+          <rect class="dg-core" x="560" y="220" width="680" height="300" rx="30"/>
+          <text class="dg-light" x="900" y="300" text-anchor="middle">Functional core</text>
+          <text class="dg-light dg-small" x="900" y="360" text-anchor="middle">fonctions pures</text>
+          <text class="dg-light dg-small" x="900" y="400" text-anchor="middle">valeurs → décision</text>
+          <path class="dg-arrow" d="M300,370 L554,370"/>
+          <text class="dg-small" x="420" y="340" text-anchor="middle">valeurs</text>
+          <path class="dg-arrow" d="M1240,370 L1494,370"/>
+          <text class="dg-small" x="1370" y="340" text-anchor="middle">décision</text>
+          <text class="dg-small" x="900" y="590" text-anchor="middle">Le cœur ne fait aucun effet. Il renvoie ce qu'il faut faire.</text>
+        </svg>
+        <aside class="notes">Transition : en Rust, une décision, c'est un enum.</aside>
+      </section>
+
+      <section class="evidence">
+        <h3>Le cœur, en Rust&nbsp;: une fonction pure</h3>
+        <pre><code class="language-rust" data-trim>
+pub enum Decision {
+    Hold { quantity: u32, expires_at: SystemTime },
+    Reject(Reason),
+}
+
+pub enum Reason { TooManyTickets, SoldOut }
+
+pub fn decide(remaining: u32, quantity: u32, now: SystemTime) -> Decision {
+    if quantity > MAX_TICKETS {
+        Decision::Reject(Reason::TooManyTickets)
+    } else if remaining &lt; quantity {
+        Decision::Reject(Reason::SoldOut)
+    } else {
+        Decision::Hold { quantity, expires_at: now + HOLD }
+    }
+}
+        </code></pre>
+        <p class="caption">Exemple construit pour le cours</p>
+        <aside class="notes">Pas de trait, pas de store, pas de clock : juste des valeurs. Le test, c'est assert_eq!(decide(…), …). Transition : et la coquille.</aside>
+      </section>
+
+      <section class="evidence">
+        <h3>La coquille, en Rust</h3>
+        <pre style="font-size:0.66em"><code class="language-rust" data-trim data-line-numbers="2-3|5|6-9">
+fn reserve(store: &amp;mut dyn ReservationStore, req: ReserveRequest) -&gt; Result&lt;(), AppError&gt; {
+    let concert = store.concert_by_id(&amp;req.concert_id)?.ok_or(AppError::UnknownConcert)?; // I/O
+    let existing = store.reservations_for(&amp;req.concert_id)?;                              // I/O
+    let remaining = concert.capacity(req.category) - concert.taken_seats(req.category, &amp;existing, SystemTime::now());
+    match decide(remaining, req.quantity, SystemTime::now()) {                            // pur
+        Decision::Hold { quantity, expires_at } =&gt; {
+            store.save(&amp;Reservation::pending(req, quantity, expires_at))?;                // I/O
+            Ok(())
+        }
+        Decision::Reject(reason) =&gt; Err(AppError::Rejected(reason)),
+    }
+}
+        </code></pre>
+        <p class="caption">Exemple construit pour le cours, sur les ports des exercices — <code>Concert::reserve</code> (exercice 3) est déjà un cœur fonctionnel</p>
+        <aside class="notes">Lire, décider, écrire. La coquille est tellement bête qu'elle se teste à peine — c'est le but. Clin d'œil : le Concert::reserve de l'exercice 3 prend des valeurs et rend une valeur, c'est déjà un functional core. Transition : même chose en JS.</aside>
+      </section>
+
+      <section class="evidence">
+        <h3>Même chose en JavaScript</h3>
+        <pre style="font-size:0.7em"><code class="language-javascript" data-trim>
+// core — pur
+export function decide({ remaining, quantity, now }) {
+  if (quantity &gt; MAX_TICKETS) return { type: 'REJECT', reason: 'TOO_MANY_TICKETS' }
+  if (remaining &lt; quantity) return { type: 'REJECT', reason: 'SOLD_OUT' }
+  return { type: 'HOLD', quantity, expiresAt: new Date(now.getTime() + HOLD_MS) }
+}
+
+// shell — impératif
+export async function reserve(store, req) {
+  const concert = await store.concertById(req.concertId)
+  const now = new Date()
+  const taken = (await store.reservationsFor(req.concertId))
+    .filter((r) =&gt; r.category === req.category &amp;&amp; isActiveAt(r, now))
+    .reduce((sum, r) =&gt; sum + r.quantity, 0)
+  const decision = decide({ remaining: concert.capacity[req.category] - taken, quantity: req.quantity, now })
+  if (decision.type === 'HOLD') await store.save({ ...req, ...decision, status: 'PENDING' })
+  return decision
+}
+        </code></pre>
+        <p class="caption">Exemple construit pour le cours, sur les ports des exercices</p>
+        <aside class="notes">Transition : quel rapport avec l'hexagone ?</aside>
+      </section>
+
+      <section class="content">
+        <h3>Et l'hexagone dans tout ça&nbsp;?</h3>
+        <ul>
+          <li>Hexagonale&nbsp;: les I/O sont <strong>derrière des ports</strong>, mais le métier les <em>appelle</em></li>
+          <li>FCIS&nbsp;: les I/O sont <strong>poussées hors du cœur</strong>&nbsp;; le métier ne les appelle plus du tout</li>
+          <li class="fragment">Exemple&nbsp;: le port <code>Clock</code> disparaît du cœur → l'heure devient un simple paramètre <code>now</code></li>
+          <li class="fragment">Les deux se combinent très bien&nbsp;: un cœur pur, dans un hexagone, entouré de ports</li>
+        </ul>
+        <aside class="notes">Transition : et si on allait encore plus loin avec les types ? Le problème de notre réservation JS.</aside>
+      </section>
+
+      <section class="evidence">
+        <h3>Combien d'états possibles&nbsp;?</h3>
+        <pre><code class="language-javascript" data-trim>
+const reservation = {
+  status: 'PAID',        // 'PENDING' | 'PAID' | 'EXPIRED'
+  expiresAt: someDate,   // Date | null
+  paidAt: null,          // Date | null   ← payée… sans date de paiement ?
+}
+        </code></pre>
+        <p class="caption">3 × 2 × 2 = 12 combinaisons. Combien ont un sens métier&nbsp;? 3. (C'est la forme de <code>Reservation</code> dans les exercices, en JS comme en Rust&nbsp;: <code>status</code> + <code>paid_at: Option</code>.)</p>
+        <aside class="notes">Les 9 autres sont des bugs en attente. Transition : en Rust, on peut faire en sorte qu'elles n'existent pas.</aside>
+      </section>
+
+      <section class="evidence">
+        <h3>Rust&nbsp;: seuls les états légaux existent</h3>
+        <pre><code class="language-rust" data-trim>
+pub enum Reservation {
+    Pending { quantity: u32, expires_at: SystemTime },
+    Paid    { quantity: u32, paid_at: SystemTime },
+    Expired { quantity: u32 },
+}
+
+impl Reservation {
+    pub fn pay(self, now: SystemTime) -> Result&lt;Reservation, PayError&gt; {
+        match self {
+            Reservation::Pending { quantity, expires_at } if now &lt; expires_at =>
+                Ok(Reservation::Paid { quantity, paid_at: now }),
+            Reservation::Pending { .. } => Err(PayError::Expired),
+            _ => Err(PayError::NotPending),
+        }
+    }
+}
+        </code></pre>
+        <p class="caption">Exemple construit pour le cours</p>
+        <aside class="notes">« Payée sans date de paiement » n'est plus un bug possible : ça ne compile pas. Transition : cette idée a un nom.</aside>
+      </section>
+
+      <section class="content">
+        <h3>Une formule qui a fait son chemin</h3>
+        <ul>
+          <li>Popularisée par Yaron Minsky (Jane Street, OCaml)</li>
+          <li>Développée par Scott Wlaschin dans <em>Domain Modeling Made Functional</em> (2018)&nbsp;: DDD + types algébriques</li>
+          <li>Pont direct entre l'acte 6 (modèle riche) et l'acte 8 (cœur fonctionnel)</li>
+        </ul>
+        <p class="caption">Minsky — <em>Effective ML Revisited</em>, Jane Street Tech Blog, 2011 — Wlaschin, Pragmatic Bookshelf, 2018</p>
+        <aside class="notes">Transition : la formule.</aside>
+      </section>
+
+      <section class="punchline accent-teal">
+        <h2>Rendre les états illégaux non représentables.</h2>
+        <aside class="notes">Transition : pour finir, deux patterns qu'on croise souvent avec tout ça. Attention, approche naïve.</aside>
+      </section>
+
+<!-- ================================================================
+     POUR ALLER PLUS LOIN : CQRS & EVENT SOURCING
+     ================================================================ -->
+
+      <section class="section-slide" data-background-image="assets/atmosphere/marble-teal-magenta.jpg">
+        <h2>Pour aller plus loin</h2>
+        <aside class="notes">Transition : avant de commencer, un avertissement de cadrage.</aside>
+      </section>
+
+      <section class="content">
+        <h3>Avertissement</h3>
+        <ul>
+          <li>CQRS et Event Sourcing ne sont <strong>pas</strong> des architectures de frontière comme les précédentes</li>
+          <li>Ce sont des patterns qui vivent <em>dans</em> ou <em>autour</em> du modèle</li>
+          <li>Approche <strong>naïve</strong>&nbsp;: l'idée et le lien avec l'hexagone. Pas les vrais problèmes (cohérence éventuelle, versioning, infra) — ils méritent un cours dédié.</li>
+        </ul>
+        <aside class="notes">Transition : Greg Young, qui a popularisé CQRS, le dit lui-même.</aside>
+      </section>
+
+      <section class="quote">
+        <span class="glyph">&ldquo;</span>
+        <p class="quote-text">CQRS is not a top-level architecture.</p>
+        <p class="attribution">Greg Young, cité dans <em>CQRS Journey</em> — Microsoft patterns &amp; practices, 2012, «&nbsp;Reference 2&nbsp;»</p>
+        <aside class="notes">Ça s'applique à un sous-système, pas à toute l'appli. Transition : CQRS, donc.</aside>
+      </section>
+
+      <section class="section-slide" data-background-image="assets/atmosphere/marble-teal-magenta.jpg">
+        <h2>Acte 9<br />CQRS</h2>
+        <aside class="notes">Transition : on part d'un principe beaucoup plus ancien.</aside>
+      </section>
+
+      <section class="content">
+        <h3>Point de départ&nbsp;: CQS</h3>
+        <p class="lead">Une méthode soit <strong>modifie</strong> l'état (commande), soit <strong>renvoie</strong> une valeur (requête). Jamais les deux.</p>
+        <ul>
+          <li>Bertrand Meyer, <em>Object-Oriented Software Construction</em>, 1988</li>
+          <li class="fragment"><strong>CQRS</strong> pousse l'idée d'un cran&nbsp;: pas deux <em>méthodes</em>, deux <strong>modèles</strong>
+            <ul>
+              <li>un modèle d'écriture&nbsp;: commandes, invariants métier</li>
+              <li>un modèle de lecture&nbsp;: des vues taillées pour l'affichage</li>
+            </ul>
+          </li>
+        </ul>
+        <p class="caption">Meyer 1988 — Greg Young, <em>CQRS Documents</em>, 2010 — Martin Fowler, <em>CQRS</em>, 2011</p>
+        <aside class="notes">Transition : en dessin, sur la billetterie.</aside>
+      </section>
+
+      <section class="diagram">
+        <h3>Deux chemins dans l'hexagone</h3>
+        <svg viewBox="0 0 1800 700">
+          <polygon class="dg-hex" points="1300,350 1125,653 775,653 600,350 775,47 1125,47"/>
+          <rect class="dg-port" x="160" y="150" width="340" height="90" rx="10"/><text x="330" y="207" text-anchor="middle">réserver, payer</text>
+          <rect class="dg-port" x="160" y="460" width="340" height="90" rx="10"/><text x="330" y="517" text-anchor="middle">placesRestantes</text>
+          <text class="dg-small" x="330" y="120" text-anchor="middle">Commandes</text>
+          <text class="dg-small" x="330" y="600" text-anchor="middle">Requêtes</text>
+          <rect class="dg-core" x="740" y="140" width="420" height="110" rx="14"/><text class="dg-light" x="950" y="205" text-anchor="middle">Domaine + règles</text>
+          <rect class="dg-box" x="740" y="450" width="420" height="110" rx="14"/><text x="950" y="515" text-anchor="middle">Vue «&nbsp;disponibilités&nbsp;»</text>
+          <path class="dg-arrow" d="M500,195 L734,195"/>
+          <path class="dg-arrow" d="M500,505 L734,505"/>
+          <rect class="dg-adapt" x="1400" y="140" width="300" height="110" rx="14"/><text x="1550" y="205" text-anchor="middle">Écriture</text>
+          <rect class="dg-adapt" x="1400" y="450" width="300" height="110" rx="14"/><text x="1550" y="515" text-anchor="middle">Lecture</text>
+          <path class="dg-arrow" d="M1160,195 L1394,195"/>
+          <path class="dg-arrow" d="M1160,505 L1394,505"/>
+          <path class="dg-dash" d="M1550,250 L1550,450"/>
+          <text class="dg-small" x="1580" y="360">mise à jour</text>
+        </svg>
+        <aside class="notes">Les commandes passent par les règles. Les requêtes n'ont aucune règle à vérifier : elles lisent une vue simple. Version naïve : même base, deux modèles. Transition : en code.</aside>
+      </section>
+
+      <section class="evidence">
+        <h3>Deux ports driving en JavaScript</h3>
+        <div class="two-col">
+          <div>
+            <div class="col-label">Commandes</div>
+            <pre><code class="language-javascript" data-trim>
+// domain/commands.js
+export function makeCommands({ store, clock }) {
+  return {
+    reserveTickets: async (cmd) => { /* règles */ },
+    payReservation: async (cmd) => { /* règles */ },
+  }
+}
+            </code></pre>
+          </div>
+          <div>
+            <div class="col-label">Requêtes</div>
+            <pre><code class="language-javascript" data-trim>
+// queries/availability.js
+export function makeQueries({ readModel }) {
+  return {
+    // aucune règle : une lecture
+    availability: (concertId) =>
+      readModel.availability(concertId),
+  }
+}
+            </code></pre>
+          </div>
+        </div>
+        <p class="caption">Exemple construit pour le cours</p>
+        <aside class="notes">Transition : en Rust, ce sont deux traits distincts.</aside>
+      </section>
+
+      <section class="evidence">
+        <h3>Deux traits en Rust</h3>
+        <pre><code class="language-rust" data-trim>
+// écriture : passe par le domaine, peut échouer sur une règle
+pub trait ReservationCommands {
+    fn reserve(&mut self, cmd: Reserve) -> Result&lt;ReservationId, ReserveError&gt;;
+    fn pay(&mut self, cmd: Pay) -> Result&lt;(), PayError&gt;;
+}
+
+// lecture : &self, aucune mutation, un modèle plat pensé pour l'écran
+pub trait AvailabilityQueries {
+    fn availability(&self, concert: &ConcertId) -> Vec&lt;CategoryAvailability&gt;;
+}
+
+pub struct CategoryAvailability { pub category: Category, pub remaining: u32, pub price_cents: u32 }
+        </code></pre>
+        <p class="caption">Exemple construit pour le cours</p>
+        <aside class="notes">&mut self vs &self : le compilateur rend la séparation visible. Transition : mais attention, Fowler met en garde.</aside>
+      </section>
+
+      <section class="content">
+        <h3>La mise en garde de Fowler</h3>
+        <ul>
+          <li><em>« For some situations, this separation can be valuable, but beware that for most systems CQRS adds risky complexity. »</em></li>
+          <li>À réserver à des parties précises d'un système, pas à tout le système</li>
+          <li>Cas typique&nbsp;: lectures et écritures très différentes (forme, volume, performance)</li>
+        </ul>
+        <p class="caption">Martin Fowler — <em>CQRS</em>, 2011-07-14 — martinfowler.com/bliki/CQRS.html</p>
+        <aside class="notes">Billetterie : un soir d'ouverture de vente, des milliers de gens consultent les disponibilités pour quelques centaines qui réservent. Là, ça peut se justifier. Transition : la formule.</aside>
+      </section>
+
+      <section class="punchline accent-violet">
+        <h2>Écrire et lire ne sont pas le même métier.</h2>
+        <aside class="notes">Transition : et si, au lieu de stocker l'état, on stockait ce qui s'est passé ?</aside>
+      </section>
+
+      <section class="section-slide" data-background-image="assets/atmosphere/marble-teal-magenta.jpg">
+        <h2>Acte 10<br />Event Sourcing</h2>
+        <aside class="notes">Transition : l'idée, en une phrase.</aside>
+      </section>
+
+      <section class="content">
+        <h3>Stocker l'histoire, pas l'état</h3>
+        <ul>
+          <li>Chaque changement d'état est enregistré comme un <strong>événement</strong></li>
+          <li>L'état courant se <strong>recalcule</strong> en rejouant les événements</li>
+          <li class="fragment">Vous l'utilisez tous les jours&nbsp;: un <strong>gestionnaire de versions</strong>. Git ne stocke pas «&nbsp;le projet&nbsp;», il stocke son histoire.</li>
+        </ul>
+        <p class="caption">Martin Fowler — <em>Event Sourcing</em>, 2005-12-12 — martinfowler.com/eaaDev/EventSourcing.html</p>
+        <aside class="notes">L'exemple du gestionnaire de versions vient de Fowler lui-même. Transition : en dessin.</aside>
+      </section>
+
+      <section class="diagram">
+        <h3>Des événements à l'état</h3>
+        <svg viewBox="0 0 1800 680">
+          <rect class="dg-port" x="80" y="80" width="420" height="90" rx="10"/><text class="dg-small" x="290" y="135" text-anchor="middle">ReservationCréée</text>
+          <rect class="dg-port" x="80" y="200" width="420" height="90" rx="10"/><text class="dg-small" x="290" y="255" text-anchor="middle">ReservationPayée</text>
+          <rect class="dg-port" x="80" y="320" width="420" height="90" rx="10"/><text class="dg-small" x="290" y="375" text-anchor="middle">ReservationCréée</text>
+          <rect class="dg-port" x="80" y="440" width="420" height="90" rx="10"/><text class="dg-small" x="290" y="495" text-anchor="middle">ReservationExpirée</text>
+          <text x="290" y="600" text-anchor="middle">Event store</text>
+          <path class="dg-arrow" d="M520,300 L740,300"/>
+          <text class="dg-small" x="630" y="270" text-anchor="middle">fold</text>
+          <rect class="dg-core" x="760" y="220" width="420" height="160" rx="16"/>
+          <text class="dg-light" x="970" y="295" text-anchor="middle">État courant</text>
+          <text class="dg-light dg-small" x="970" y="340" text-anchor="middle">(calculé)</text>
+          <path class="dg-arrow" d="M520,450 Q1000,600 1380,420"/>
+          <text class="dg-small" x="1000" y="590" text-anchor="middle">projection</text>
+          <rect class="dg-box" x="1390" y="300" width="340" height="120" rx="16"/>
+          <text x="1560" y="355" text-anchor="middle">Vue «&nbsp;places&nbsp;</text>
+          <text x="1560" y="395" text-anchor="middle">restantes&nbsp;»</text>
+        </svg>
+        <aside class="notes">Deux usages des mêmes événements : reconstruire l'état d'une réservation, et alimenter la vue de lecture du CQRS. Transition : en Rust, c'est un fold sur un enum.</aside>
+      </section>
+
+      <section class="evidence">
+        <h3>Rust&nbsp;: un enum et un fold</h3>
+        <pre><code class="language-rust" data-trim>
+pub enum Event {
+    Created { quantity: u32, expires_at: SystemTime },
+    Paid    { at: SystemTime },
+    Expired,
+}
+
+fn apply(state: Option&lt;Reservation&gt;, event: &Event) -> Option&lt;Reservation&gt; {
+    match (state, event) {
+        (None, Event::Created { quantity, expires_at }) =>
+            Some(Reservation::Pending { quantity: *quantity, expires_at: *expires_at }),
+        (Some(Reservation::Pending { quantity, .. }), Event::Paid { at }) =>
+            Some(Reservation::Paid { quantity, paid_at: *at }),
+        (Some(Reservation::Pending { quantity, .. }), Event::Expired) =>
+            Some(Reservation::Expired { quantity }),
+        (state, _) => state, // naïf : on ignore les événements incohérents
+    }
+}
+
+pub fn replay(events: &[Event]) -> Option&lt;Reservation&gt; {
+    events.iter().fold(None, apply)
+}
+        </code></pre>
+        <p class="caption">Exemple construit pour le cours — réutilise l'enum <code>Reservation</code> de l'acte 8</p>
+        <aside class="notes">apply est une fonction pure : c'est du Functional Core. Le commentaire « naïf » est volontaire : dans la vraie vie, on ne masque pas une incohérence. Transition : en JS.</aside>
+      </section>
+
+      <section class="evidence">
+        <h3>JavaScript&nbsp;: un <code>reduce</code></h3>
+        <pre><code class="language-javascript" data-trim>
+function apply(state, event) {
+  switch (event.type) {
+    case 'RESERVATION_CREATED':
+      return { status: 'PENDING', quantity: event.quantity, expiresAt: event.expiresAt }
+    case 'RESERVATION_PAID':
+      return { ...state, status: 'PAID', paidAt: event.at }
+    case 'RESERVATION_EXPIRED':
+      return { ...state, status: 'EXPIRED' }
+    default:
+      return state
+  }
+}
+
+export const replay = (events) => events.reduce(apply, null)
+        </code></pre>
+        <p class="caption">Exemple construit pour le cours</p>
+        <aside class="notes">Même idée, sans le filet de l'exhaustivité du match. Transition : comment ça s'emboîte avec tout ce qu'on a vu.</aside>
+      </section>
+
+      <section class="content">
+        <h3>Les liens avec le reste du cours</h3>
+        <ul>
+          <li><strong>Functional core</strong>&nbsp;: <code>apply</code> et <code>replay</code> sont des fonctions pures</li>
+          <li><strong>Hexagone</strong>&nbsp;: un port driven <code>EventStore</code> (append / read) remplace le store d'état</li>
+          <li><strong>CQRS</strong>&nbsp;: les événements alimentent les vues de lecture (projections)</li>
+          <li><strong>DDD</strong>&nbsp;: les événements portent des noms du langage ubiquitaire</li>
+        </ul>
+        <aside class="notes">Transition : la formule.</aside>
+      </section>
+
+      <section class="punchline accent-sky">
+        <h2>L'état n'est qu'un résumé de l'historique.</h2>
+        <aside class="notes">Transition : et maintenant, la mise en garde, parce que c'est là qu'on se fait mal.</aside>
+      </section>
+
+      <section class="content">
+        <h3>⚠️ Ne le mettez pas partout</h3>
+        <ul>
+          <li><strong>Un événement publié ne se modifie plus</strong>&nbsp;: il faut versionner, et vivre avec les anciennes versions pour toujours</li>
+          <li>Reconstruire les projections a un coût (temps, infra, snapshots)</li>
+          <li>Requêter «&nbsp;l'état&nbsp;» devient indirect</li>
+          <li>Changer d'avis plus tard est très coûteux</li>
+        </ul>
+        <p class="fragment">Ça mérite un cours à part entière. Aujourd'hui, retenez l'idée — pas la recette.</p>
+        <p class="caption">Fowler, 2005 ; Young, 2010</p>
+        <aside class="notes">Transition : et ça nous amène à la question qu'on aurait dû se poser tout du long : quand est-ce qu'on NE fait PAS tout ça ?</aside>
+      </section>
+
+<!-- ================================================================
+     QUAND NE PAS LE FAIRE + CLÔTURE
+     ================================================================ -->
+
+      <section class="section-slide" data-background-image="assets/atmosphere/marble-teal-magenta.jpg">
+        <h2>Quand ne pas le faire</h2>
+        <aside class="notes">Transition : soyons honnêtes.</aside>
+      </section>
+
+      <section class="content">
+        <h3>Le cas où les couches font très bien le job</h3>
+        <ul>
+          <li><strong>CRUD pur</strong>&nbsp;: on stocke ce qu'on reçoit, on affiche ce qu'on a stocké</li>
+          <li><strong>Pas de règle métier</strong> digne de ce nom</li>
+          <li><strong>Durée de vie courte</strong>&nbsp;: prototype, outil interne jetable</li>
+        </ul>
+        <p class="fragment">Là, l'hexagone ajoute de l'indirection… pour protéger un métier qui n'existe pas.</p>
+        <aside class="notes">Transition : et ce n'est pas moi qui le dis.</aside>
+      </section>
+
+      <section class="quote">
+        <span class="glyph">&ldquo;</span>
+        <p class="quote-text">Often frameworks encourage you to have something like view-model-data as the top level namespaces; that's OK for smaller systems, but once any of these layers gets too big you should split your top level into domain oriented modules which are internally layered.</p>
+        <p class="attribution">Martin Fowler — <em>PresentationDomainDataLayering</em>, 2015</p>
+        <aside class="notes">Les couches techniques : OK pour les petits systèmes. Dès que ça grossit : des modules orientés domaine, avec des couches à l'intérieur. C'est exactement la réponse à la question du début. Transition : alors comment on choisit ? Une question à se poser.</aside>
+      </section>
+
+      <section class="content ask">
+        <h3>La question à se poser</h3>
+        <p class="lead">Si je supprime la base de données et l'API… <br />qu'est-ce qu'il reste&nbsp;?</p>
+        <ul>
+          <li class="fragment">Presque rien → des couches, et c'est très bien</li>
+          <li class="fragment">Des règles, des invariants, du vocabulaire → il y a un métier à protéger</li>
+        </ul>
+        <aside class="notes">Transition : retour à la question du début.</aside>
+      </section>
+
+      <section class="section-slide" data-background-image="assets/atmosphere/marble-teal-magenta.jpg">
+        <h2>Conclusion</h2>
+        <aside class="notes">Transition : la question du début, à nouveau.</aside>
+      </section>
+
+      <section class="punchline accent-violet">
+        <h2>Controller / Service / Repository, découpé par entités techniques&nbsp;: pertinent pour tous les projets&nbsp;?</h2>
+        <aside class="notes">Laisser la salle répondre d'abord. Transition : ma réponse.</aside>
+      </section>
+
+      <section class="punchline accent-coral">
+        <h2>Non. Dès qu'il y a du vrai métier, le découpage technique est le mauvais axe.</h2>
+        <aside class="notes">Transition : alors, concrètement, pour la suite.</aside>
+      </section>
+
+      <section class="content">
+        <h3>Pour votre prochain projet</h3>
+        <ul>
+          <li class="fragment">Avant de créer le premier dossier, demandez-vous&nbsp;: <strong>où est le métier&nbsp;?</strong></li>
+          <li class="fragment">Commencez par le cœur et ses tests. <strong>Branchez la base après.</strong></li>
+          <li class="fragment">Ne cherchez pas l'hexagone parfait&nbsp;: <strong>cherchez la bonne frontière.</strong></li>
+          <li class="fragment">Et si c'est du CRUD, <strong>assumez-le</strong>. C'est très bien aussi.</li>
+        </ul>
+        <aside class="notes">Transition : pour creuser, les sources.</aside>
+      </section>
+
+      <section class="content">
+        <h3>Sources (1/2)</h3>
+        <ul style="font-size:0.7em">
+          <li>Parnas — <em>On the Criteria To Be Used in Decomposing Systems into Modules</em>, CACM, 1972</li>
+          <li>Martin — <em>Screaming Architecture</em>, 2011</li>
+          <li>Cockburn — <em>Hexagonal Architecture</em>, 2005 — alistair.cockburn.us/hexagonal-architecture</li>
+          <li>Fowler — <em>AnemicDomainModel</em>, 2003</li>
+          <li>Cockburn &amp; Garrido de Paz — <em>Hexagonal Architecture Explained</em>, 2024</li>
+          <li>Martin — <em>The Dependency Inversion Principle</em>, C++ Report, 1996</li>
+          <li>Vernon — <em>Implementing Domain-Driven Design</em>, 2013, chap. 4</li>
+          <li>Evans — <em>Domain-Driven Design</em>, 2003</li>
+          <li>Martin — <em>The Clean Architecture</em>, 2012 ; <em>Clean Architecture</em>, 2017</li>
+        </ul>
+        <aside class="notes">Transition : la suite.</aside>
+      </section>
+
+      <section class="content">
+        <h3>Sources (2/2)</h3>
+        <ul style="font-size:0.7em">
+          <li>Bernhardt — <em>Functional Core, Imperative Shell</em> &amp; <em>Boundaries</em>, 2012 — destroyallsoftware.com</li>
+          <li>Minsky — <em>Effective ML Revisited</em>, Jane Street Tech Blog, 2011</li>
+          <li>Wlaschin — <em>Domain Modeling Made Functional</em>, 2018</li>
+          <li>Microsoft p&amp;p — <em>CQRS Journey</em>, 2012</li>
+          <li>Young — <em>CQRS Documents</em>, 2010</li>
+          <li>Meyer — <em>Object-Oriented Software Construction</em>, 1988</li>
+          <li>Fowler — <em>CQRS</em>, 2011 ; <em>Event Sourcing</em>, 2005</li>
+          <li>Fowler — <em>PresentationDomainDataLayering</em>, 2015</li>
+        </ul>
+        <aside class="notes">Transition : merci.</aside>
+      </section>
+
+      <section class="thanks" data-background-image="assets/atmosphere/dock-sunset.jpg">
+        <h1>Merci</h1>
+        <div class="handle">@fteychene</div>
+        <!-- [JOKE: sur le temps — avoir débordé / être presque à court] -->
+        <aside class="notes">« Je vous remercie beaucoup. » [JOKE sur le temps à écrire.] « N'hésitez pas à venir discuter, c'est le moment. »</aside>
+      </section>
+
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5/plugin/highlight/highlight.js"></script>
+  <script>
+    Reveal.initialize({
+      hash: true,
+      slideNumber: true,
+      transition: 'fade',
+      // RevealHighlight added for this deck (JS + Rust code samples)
+      plugins: [ RevealNotes, RevealHighlight ],
+      width: 1920,
+      height: 1080,
+    });
+  </script>
+</body>
+</html>

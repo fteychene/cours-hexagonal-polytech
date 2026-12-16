@@ -1,0 +1,43 @@
+# Publie chaque exercice (et, sur demande, chaque corrigé) comme une branche
+# autonome : voir scripts/publish-exercises.sh.
+#
+# - push sur main qui touche exercises/ : publie les branches exNN-js / exNN-rust / ex04-clean
+# - lancement manuel (onglet Actions) : choisir "exercices", "solutions" ou "tout"
+#   → les branches *-solution ne sont publiées que sur demande, après chaque exercice.
+name: Publier les exercices
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "exercises/**"
+      - "scripts/publish-exercises.sh"
+      - ".github/workflows/publish-exercises.yml"
+  workflow_dispatch:
+    inputs:
+      what:
+        description: "Que publier ?"
+        type: choice
+        options: [exercices, solutions, tout]
+        default: exercices
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-exercises
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Identité des commits publiés
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Publier
+        run: bash scripts/publish-exercises.sh "${{ inputs.what || 'exercices' }}"
